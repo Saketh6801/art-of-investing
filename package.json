@@ -1,0 +1,10 @@
+{
+  "name": "art-of-investing-site",
+  "private": true,
+  "type": "module",
+  "description": "Art of Investing — Zero to Portfolio: static, Google Sheets-driven portfolio journal.",
+  "scripts": {
+    "test": "node --test tests/data.test.mjs",
+    "start": "npx serve public"
+  }
+}

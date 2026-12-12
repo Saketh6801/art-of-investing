@@ -1,0 +1,15 @@
+Date,Symbol,Type,Qty,Price,Fees,Tranche,Notes
+2026-01-05,HDFCBANK,BUY,10,"1,620.00",15.90,1 of 3,Starter position in a quality private bank
+2026-01-19,ITC,BUY,40,438.50,17.20,1 of 2,Steady cash flows and dividends
+2026-02-02,HDFCBANK,BUY,10,"1,580.00",15.50,2 of 3,Added on a dip
+2026-02-16,TCS,BUY,5,"3,910.00",19.10,1 of 2,IT services at a reasonable valuation
+2026-03-02,POLYCAB,BUY,4,"5,620.00",21.90,1 of 1,Wires and cables capex theme
+2026-03-16,ITC,BUY,40,421.00,16.50,2 of 2,Completed the position
+2026-04-13,HDFCBANK,BUY,10,"1,705.00",16.70,3 of 3,Final tranche after results
+2026-05-11,POLYCAB,SELL,4,"6,980.00",28.40,,Booked full profit; valuation stretched
+2026-06-08,ITC,SELL,50,466.00,22.10,,Trimmed to fund new ideas (FIFO across both lots)
+2026-06-22,TATAPOWER,BUY,60,402.00,23.70,1 of 2,Renewables and distribution
+2026-08-03,ASIANPAINT,BUY,6,"2,890.00",17.00,1 of 2,Starter after a long derating
+2026-09-14,TCS,BUY,5,"3,520.00",17.30,2 of 2,Averaged down after guidance cut
+2026-10-26,TATAPOWER,BUY,40,385.00,15.10,2 of 2,
+2026-11-23,DMART,BUY,3,"4,120.00",12.40,1 of 2,Retail compounding

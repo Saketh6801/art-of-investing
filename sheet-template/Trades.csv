@@ -1,0 +1,6 @@
+Date,Symbol,Type,Qty,Price,Fees,Tranche,Notes
+2026-01-05,HDFCBANK,BUY,10,1620.0,15.9,1 of 3,Starter position
+2026-01-19,ITC,BUY,40,438.5,17.2,1 of 2,Steady cash flows
+2026-02-02,HDFCBANK,BUY,10,1580.0,15.5,2 of 3,Added on a dip
+2026-03-16,ITC,BUY,40,421.0,16.5,2 of 2,Completed the position
+2026-06-08,ITC,SELL,50,466.0,22.1,,Trimmed (FIFO across both lots)

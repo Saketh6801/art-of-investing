@@ -1,0 +1,3 @@
+Symbol,Name,Sector,Price
+HDFCBANK,HDFC Bank,Financials,"=GOOGLEFINANCE(""NSE:""&A2,""price"")"
+ITC,ITC,FMCG,"=GOOGLEFINANCE(""NSE:""&A3,""price"")"
