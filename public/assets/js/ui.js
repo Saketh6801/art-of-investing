@@ -61,12 +61,12 @@ export function initLinks() {
   });
 }
 
-/* Status line under the page title: demo data, stale copy, or load errors. */
+/* Status line under the page title: not connected yet, stale copy, or load errors. */
 export function showLoadState(state, el = document.querySelector("[data-load-state]")) {
   if (!el) return;
   const parts = [];
   if (state.failedAll) parts.push(`<span class="badge warn">Offline</span> The portfolio couldn't be loaded right now. Please refresh in a minute.`);
-  else if (state.demo) parts.push(`<span class="badge">Demo data</span> Connect the Google Sheet in <code>config.js</code> to show the real portfolio.`);
+  else if (state.demo) parts.push(`<span class="badge">Coming soon</span> The first trades will show here soon.`);
   else if (state.stale) parts.push(`<span class="badge warn">Saved copy</span> The sheet couldn't be reached, so this shows the copy saved on ${fmt.date(new Date(state.savedAt))}.`);
   else if (state.errors.length) parts.push(`<span class="badge warn">Partial</span> Some data couldn't load. Refresh to try again.`);
   else parts.push(`Updated from the sheet ${new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}. Prices can lag the market by up to 20 minutes.`);

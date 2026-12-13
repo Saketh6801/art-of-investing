@@ -1,9 +1,8 @@
-// Fetches the published Google Sheet tabs (or the bundled sample data) on page load.
+// Fetches the published Google Sheet tabs on page load.
 // If Google is slow or unreachable, the last good copy saved in this browser is used.
 import { CONFIG } from "./config.js";
 import { parseCSV, rowsToObjects, SCHEMAS } from "./data.js";
 
-const SAMPLE = "/data/sample/";
 const CACHE_KEY = "aoi-sheet-cache-v1";
 const TIMEOUT_MS = 12000;
 
@@ -34,7 +33,8 @@ export async function loadTabs(tabs) {
   const out = { data: {}, demo, stale: false, savedAt: null, errors: [] };
   await Promise.all(
     tabs.map(async (tab) => {
-      const url = demo ? `${SAMPLE}${tab}.csv` : String(CONFIG.sheets[tab] || "").trim();
+      // Until the sheet is connected the site shows an empty portfolio (no sample data).
+      const url = demo ? "" : String(CONFIG.sheets[tab] || "").trim();
       if (!url) { out.data[tab] = []; return; }
       try {
         const text = await fetchText(url);
