@@ -1,5 +1,5 @@
 import { loadTabs } from "./loader.js";
-import { buildPortfolio, buildHistory, groupBy } from "./data.js";
+import { buildPortfolio, buildHistory, groupBy, portfolioCAGR } from "./data.js";
 import { initCommon, showLoadState, fmt, tone, esc, wireSort } from "./ui.js";
 import { donut, returnBars, valueLine } from "./charts.js";
 
@@ -26,6 +26,15 @@ const $ = (s) => document.querySelector(s);
   $("[data-card=invested-sub]").textContent = `${fmt.inr(t.grossBought)} bought in total`;
   setPnl("unrealized", t.unrealized, t.unrealizedPct, t.unrealized === null ? "Waiting for live prices" : "");
   setPnl("realized", t.realized, null, pf.realized.length ? `${pf.realized.length} sell${pf.realized.length === 1 ? "" : "s"}, FIFO` : "No sells yet");
+  const cagr = portfolioCAGR(pf.trades, t.value);
+  const cg = $("[data-card=cagr]");
+  cg.textContent = cagr === null ? "—" : fmt.pct(cagr);
+  cg.className = "card-value " + tone(cagr);
+  const startT = pf.trades.length ? pf.trades[0].date : null;
+  const yrs = startT ? (Date.now() - startT.getTime()) / (365 * 864e5) : 0;
+  $("[data-card=cagr-sub]").textContent = cagr === null
+    ? "Shows after the first month"
+    : yrs < 1 ? "Per year · under 1 year of data, so it swings a lot" : `Per year since ${fmt.date(startT)}`;
   const ov = $("[data-card=overall]");
   ov.textContent = fmt.signedInr(t.overall);
   ov.className = tone(t.overall);

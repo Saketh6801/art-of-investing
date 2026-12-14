@@ -105,7 +105,7 @@ h3 { font-size: 17px; margin: 0 0 6px; }
 .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
 
 /* Cards */
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+.cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
 .card.hero { grid-column: span 1; }
 .card-label { font-size: 13px; color: var(--text-2); margin: 0 0 6px; font-weight: 500; }

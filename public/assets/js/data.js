@@ -251,6 +251,31 @@ export function buildPortfolio(tradeRows, priceRows) {
   };
 }
 
+/**
+ * Annualised return (XIRR) on the money put in: buys are money in, sells are money out,
+ * and today's value counts as if sold today. Works when money is added over time.
+ * Returns a percentage, or null when there isn't enough to work it out.
+ */
+export function portfolioCAGR(trades, currentValue, asOf = new Date()) {
+  const flows = trades.map((t) => ({
+    date: t.date,
+    amount: t.type === "BUY" ? -(t.qty * t.price + t.fees) : t.qty * t.price - t.fees,
+  }));
+  if (!flows.length || !(currentValue > 0)) return null;
+  flows.push({ date: asOf, amount: currentValue });
+  const t0 = flows[0].date.getTime();
+  const years = flows.map((f) => (f.date.getTime() - t0) / (365 * 864e5));
+  if (years[years.length - 1] < 30 / 365) return null; // under a month: too early to annualise
+  const npv = (r) => flows.reduce((s, f, i) => s + f.amount / Math.pow(1 + r, years[i]), 0);
+  let lo = -0.9999, hi = 100;
+  if (npv(lo) * npv(hi) > 0) return null;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (npv(mid) > 0) lo = mid; else hi = mid;
+  }
+  return ((lo + hi) / 2) * 100;
+}
+
 const sum = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0);
 const fmtQty = (n) => (Math.round(n * 1000) / 1000).toString();
 
