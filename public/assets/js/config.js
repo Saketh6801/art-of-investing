@@ -20,6 +20,6 @@ export const CONFIG = {
     prices: "/data/live/prices.csv",
     reviews: "",
     research: "",
-    history: "",
+    history: "/data/live/history.csv",
   },
 };
