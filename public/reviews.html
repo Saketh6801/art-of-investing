@@ -23,6 +23,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script>try{var t=localStorage.getItem("aoi-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>try{var m=new URLSearchParams(location.search).get("m");if(m!=="us"&&m!=="in")m=localStorage.getItem("aoi-market");if(m==="us")document.documentElement.dataset.market="us";if(m==="us"||m==="in")localStorage.setItem("aoi-market",m)}catch(e){}</script>
   <link rel="stylesheet" href="/assets/css/styles.css">
   
 </head>
@@ -48,6 +49,7 @@
   <main id="main">
     <div class="wrap">
       <div class="page-head">
+        <div class="market-tabs" role="group" aria-label="Market"><a href="?m=in" data-market-tab="in">India<span class="cur">₹</span></a><a href="?m=us" data-market-tab="us">US<span class="cur">$</span></a></div>
         <p class="eyebrow">Biweekly reviews and stock theses</p>
         <h1>Reviews &amp; Research</h1>
         <p class="lede">Every two weeks I review the portfolio on video and in writing. Research notes explain why each stock is in, on the watchlist, or out.</p>

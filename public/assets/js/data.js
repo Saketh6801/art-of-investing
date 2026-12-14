@@ -75,7 +75,7 @@ export function toNumber(v) {
   if (!s || s.startsWith("#") || /^loading/i.test(s) || /^(n\/?a|na|-|—|–)$/i.test(s)) return null;
   let neg = false;
   if (/^\(.*\)$/.test(s)) { neg = true; s = s.slice(1, -1); }
-  s = s.replace(/₹|rs\.?|inr|,|\s|%/gi, "");
+  s = s.replace(/₹|\$|rs\.?|inr|usd|,|\s|%/gi, "");
   if (s.startsWith("-")) { neg = !neg; s = s.slice(1); }
   if (!/^\d*\.?\d+(e[+-]?\d+)?$/i.test(s)) return null;
   const n = parseFloat(s);

@@ -15,11 +15,24 @@ export const CONFIG = {
   // Published-to-web CSV links, one per tab (File > Share > Publish to web >
   // pick the tab > "Comma-separated values (.csv)" > Publish > copy the link).
   // Until a Google Sheet is linked, trades and prices come from the files in /data/live/.
+  // One set per market tab: "in" is India (rupees), "us" is US stocks (dollars).
   sheets: {
-    trades: "/data/live/trades.csv",
-    prices: "/data/live/prices.csv",
-    reviews: "",
-    research: "/data/live/research.csv",
-    history: "/data/live/history.csv",
+    in: {
+      trades: "/data/live/trades.csv",
+      prices: "/data/live/prices.csv",
+      reviews: "",
+      research: "/data/live/research.csv",
+      history: "/data/live/history.csv",
+    },
+    us: {
+      trades: "/data/us/trades.csv",
+      prices: "/data/us/prices.csv",
+      reviews: "",
+      research: "/data/us/research.csv",
+      history: "/data/us/history.csv",
+    },
   },
+
+  // Shown on the US tabs until the first US trade is logged.
+  usStart: "January 2027",
 };

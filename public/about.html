@@ -23,6 +23,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script>try{var t=localStorage.getItem("aoi-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+  <script>try{var m=new URLSearchParams(location.search).get("m");if(m!=="us"&&m!=="in")m=localStorage.getItem("aoi-market");if(m==="us")document.documentElement.dataset.market="us";if(m==="us"||m==="in")localStorage.setItem("aoi-market",m)}catch(e){}</script>
   <link rel="stylesheet" href="/assets/css/styles.css">
   
 </head>
@@ -48,9 +49,10 @@
   <main id="main">
     <div class="wrap">
       <article class="prose">
+        <div class="market-tabs" role="group" aria-label="Market"><a href="?m=in" data-market-tab="in">India<span class="cur">₹</span></a><a href="?m=us" data-market-tab="us">US<span class="cur">$</span></a></div>
         <p class="eyebrow">About &amp; rules</p>
         <h1>About this portfolio</h1>
-        <p class="lede">Art of Investing — Zero to Portfolio documents building a real stock portfolio from ₹0, one decision at a time, for the Art of Investing YouTube channel.</p>
+        <p class="lede">Art of Investing — Zero to Portfolio documents building a real stock portfolio from zero, one decision at a time, for the Art of Investing YouTube channel. Indian and US stocks are tracked as two separate portfolios: use the India and US tabs at the top of each page.</p>
 
         <h2>What you'll find here</h2>
         <ul>
@@ -59,7 +61,8 @@
           <li><strong>Reviews &amp; Research:</strong> biweekly portfolio reviews and the thesis behind each stock.</li>
         </ul>
 
-        <h2>How the numbers work</h2>
+        <div data-market-only="in">
+        <h2>How the numbers work (India)</h2>
         <ul>
           <li><strong>Average cost</strong> includes brokerage and charges paid on buys.</li>
           <li><strong>Realized P&amp;L</strong> uses first-in, first-out (FIFO): a sale is matched against the oldest shares bought, the same method Indian brokers use for tax statements. Charges on a sale reduce its proceeds.</li>
@@ -68,13 +71,38 @@
           <li>Taxes are not deducted from any figure shown.</li>
         </ul>
 
-        <h2>Portfolio rules</h2>
+        <h2>Portfolio rules (India)</h2>
         <ol>
           <li>Start from ₹0 and add capital gradually; every rupee is tracked.</li>
           <li>Build positions in stages rather than all at once.</li>
           <li>Write down the thesis before buying, and review it every two weeks.</li>
           <li>Show every trade, including the mistakes.</li>
         </ol>
+
+        </div>
+
+        <div data-market-only="us">
+        <h2>The US portfolio</h2>
+        <p>A separate US stock portfolio starts in January 2027. It is tracked on its own, in US dollars, so the Indian and US numbers never mix.</p>
+
+        <h2>How the numbers work (US)</h2>
+        <ul>
+          <li><strong>Average cost</strong> includes brokerage and charges paid on buys.</li>
+          <li><strong>Realized P&amp;L</strong> uses first-in, first-out (FIFO): a sale is matched against the oldest shares bought. Charges on a sale reduce its proceeds.</li>
+          <li><strong>Unrealized P&amp;L</strong> compares current value with the cost of shares still held.</li>
+          <li><strong>All figures are in US dollars.</strong> Currency changes between the rupee and the dollar are not included.</li>
+          <li>Prices can lag the market. If a price isn't available for a moment, that holding is shown at its cost until it returns.</li>
+          <li>Taxes are not deducted from any figure shown.</li>
+        </ul>
+
+        <h2>Portfolio rules (US)</h2>
+        <ol>
+          <li>Start from $0 and add capital gradually; every dollar is tracked.</li>
+          <li>Build positions in stages rather than all at once.</li>
+          <li>Write down the thesis before buying, and review it every two weeks.</li>
+          <li>Show every trade, including the mistakes.</li>
+        </ol>
+        </div>
 
         <h2 id="disclaimer">Disclaimer</h2>
         <div class="callout">

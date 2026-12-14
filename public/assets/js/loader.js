@@ -2,11 +2,13 @@
 // If Google is slow or unreachable, the last good copy saved in this browser is used.
 import { CONFIG } from "./config.js";
 import { parseCSV, rowsToObjects, SCHEMAS } from "./data.js";
+import { getMarket } from "./market.js";
 
-const CACHE_KEY = "aoi-sheet-cache-v1";
+const CACHE_KEY = "aoi-sheet-cache-v2";
 const TIMEOUT_MS = 12000;
 
-export const isDemo = () => !Object.values(CONFIG.sheets).some((u) => String(u || "").trim());
+const sheetsFor = (m) => CONFIG.sheets[m] || {};
+export const isDemo = (m = getMarket()) => !Object.values(sheetsFor(m)).some((u) => String(u || "").trim());
 
 async function fetchText(url) {
   const ctrl = new AbortController();
@@ -28,20 +30,22 @@ async function fetchText(url) {
  * Tabs that fail are returned as [] so the page still renders.
  */
 export async function loadTabs(tabs) {
-  const demo = isDemo();
+  const market = getMarket();
+  const demo = isDemo(market);
   const cache = readCache();
-  const out = { data: {}, demo, stale: false, savedAt: null, errors: [] };
+  const out = { data: {}, market, demo, stale: false, savedAt: null, errors: [] };
   await Promise.all(
     tabs.map(async (tab) => {
       // Until the sheet is connected the site shows an empty portfolio (no sample data).
-      const url = demo ? "" : String(CONFIG.sheets[tab] || "").trim();
+      const url = demo ? "" : String(sheetsFor(market)[tab] || "").trim();
+      const ck = `${market}:${tab}`;
       if (!url) { out.data[tab] = []; return; }
       try {
         const text = await fetchText(url);
         out.data[tab] = rowsToObjects(parseCSV(text), SCHEMAS[tab]);
-        if (!demo) cache.tabs[tab] = { text, at: Date.now() };
+        if (!demo) cache.tabs[ck] = { text, at: Date.now() };
       } catch (e) {
-        const saved = !demo && cache.tabs[tab];
+        const saved = !demo && cache.tabs[ck];
         if (saved) {
           out.data[tab] = rowsToObjects(parseCSV(saved.text), SCHEMAS[tab]);
           out.stale = true;
@@ -53,6 +57,7 @@ export async function loadTabs(tabs) {
   );
   if (!demo) writeCache(cache);
   out.failedAll = out.errors.length === tabs.length && !out.stale;
+  out.empty = !out.errors.length && tabs.every((t) => !(out.data[t] || []).length);
   return out;
 }
 

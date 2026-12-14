@@ -1,10 +1,14 @@
 // Shared UI: formatting, theme toggle, header/footer links, notices, tooltips.
 import { CONFIG } from "./config.js";
 import { safeUrl } from "./data.js";
+import { getMarket, MARKETS, initMarketTabs } from "./market.js";
 
-const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
-const inr2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const inrCompact = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", notation: "compact", maximumFractionDigits: 1 });
+// Money is shown in the active market's currency: rupees on India tabs, dollars on US tabs.
+// (The fmt.inr* names are kept so the page scripts don't change.)
+const mk = MARKETS[getMarket()];
+const inr = new Intl.NumberFormat(mk.locale, { style: "currency", currency: mk.currency, maximumFractionDigits: mk.currency === "USD" ? 2 : 0 });
+const inr2 = new Intl.NumberFormat(mk.locale, { style: "currency", currency: mk.currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const inrCompact = new Intl.NumberFormat(mk.locale, { style: "currency", currency: mk.currency, notation: "compact", maximumFractionDigits: 1 });
 const num = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -65,6 +69,10 @@ export function initLinks() {
 export function showLoadState(state, el = document.querySelector("[data-load-state]")) {
   if (!el) return;
   const parts = [];
+  if (state.market === "us" && state.empty && !state.failedAll) {
+    el.innerHTML = `<span class="badge">Starts ${esc(CONFIG.usStart)}</span> The US portfolio starts in ${esc(CONFIG.usStart)}. Holdings and trades will show here, in US dollars, from the first buy.`;
+    return;
+  }
   if (state.failedAll) parts.push(`<span class="badge warn">Offline</span> The portfolio couldn't be loaded right now. Please refresh in a minute.`);
   else if (state.demo) parts.push(`<span class="badge">Coming soon</span> The first trades will show here soon.`);
   else if (state.stale) parts.push(`<span class="badge warn">Saved copy</span> The sheet couldn't be reached, so this shows the copy saved on ${fmt.date(new Date(state.savedAt))}.`);
@@ -143,6 +151,7 @@ export function wireSort(table, getRows, render) {
 }
 
 export function initCommon() {
+  initMarketTabs();
   initTheme();
   initLinks();
 }

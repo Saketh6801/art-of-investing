@@ -293,3 +293,13 @@ tbody tr:hover th { background: var(--surface-2); }
   .r-score { grid-template-columns: repeat(3, 1fr); }
   .report h2 { font-size: 21px; }
 }
+
+/* India / US market tabs */
+.market-tabs { display: inline-flex; gap: 2px; border: 1px solid var(--border); border-radius: 10px; padding: 3px; background: var(--surface-2); margin-bottom: 14px; }
+.market-tabs a { padding: 6px 18px; border-radius: 8px; color: var(--text-2); text-decoration: none; font-weight: 600; font-size: 14px; }
+.market-tabs a:hover { color: var(--text); }
+.market-tabs a .cur { font-weight: 400; color: var(--text-2); margin-left: 4px; }
+html:not([data-market="us"]) .market-tabs a[data-market-tab="in"],
+html[data-market="us"] .market-tabs a[data-market-tab="us"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+html:not([data-market="us"]) [data-market-only="us"],
+html[data-market="us"] [data-market-only="in"] { display: none !important; }
