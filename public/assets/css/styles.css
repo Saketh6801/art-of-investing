@@ -263,3 +263,33 @@ tbody tr:hover th { background: var(--surface-2); }
   body { background: #fff; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Research report pages */
+.r-back { margin: 20px 0 0; font-size: 14px; }
+.r-back a { text-decoration: none; }
+.report { max-width: 760px; margin: 0 auto 48px; }
+.report h2 { margin: 40px 0 12px; font-size: 24px; line-height: 1.25; letter-spacing: -0.01em; }
+.report h3 { margin: 24px 0 8px; font-size: 18px; }
+.report p, .report li { color: var(--text); }
+.report ul { padding-left: 22px; }
+.report li { margin: 4px 0; }
+.r-note { background: var(--warn-bg); color: var(--warn-text); border-radius: var(--radius); padding: 12px 16px; font-size: 14px; margin: 16px 0 20px; }
+.r-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 20px; }
+.r-stats div, .r-score div { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; }
+.r-stats strong { font-size: 20px; }
+.r-stats span { font-size: 13px; color: var(--text-2); }
+.r-fig { margin: 20px 0; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+.r-fig img { display: block; width: 100%; height: auto; border-radius: 6px; }
+.r-fig figcaption { font-size: 13px; color: #59626d; margin-top: 8px; }
+.r-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.r-pair .r-fig { margin: 20px 0 0; }
+.r-score { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.r-score span { font-size: 13px; color: var(--text-2); }
+.r-score strong { font-size: 22px; }
+.r-foot { font-size: 13px; color: var(--text-2) !important; margin-top: 32px; border-top: 1px solid var(--border); padding-top: 16px; }
+@media (max-width: 640px) {
+  .r-stats { grid-template-columns: 1fr 1fr; }
+  .r-pair { grid-template-columns: 1fr; }
+  .r-score { grid-template-columns: repeat(3, 1fr); }
+  .report h2 { font-size: 21px; }
+}
