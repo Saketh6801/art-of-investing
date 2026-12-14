@@ -1,5 +1,5 @@
 import { loadTabs } from "./loader.js";
-import { byDateDesc, cleanSymbol, safeUrl } from "./data.js";
+import { byDateDesc, cleanSymbol, safeUrl, safeLink } from "./data.js";
 import { initCommon, showLoadState, fmt, esc, wireFilter } from "./ui.js";
 
 initCommon();
@@ -7,7 +7,8 @@ const $ = (s) => document.querySelector(s);
 
 const links = (r) => {
   const out = [];
-  const yt = safeUrl(r.youtube), ss = safeUrl(r.substack);
+  const yt = safeUrl(r.youtube), ss = safeUrl(r.substack), rp = safeLink(r.report);
+  if (rp) out.push(`<a class="link-chip pdf" href="${esc(rp)}" target="_blank" rel="noopener">Read the full report</a>`);
   if (yt) out.push(`<a class="link-chip yt" href="${esc(yt)}" target="_blank" rel="noopener">Watch on YouTube</a>`);
   if (ss) out.push(`<a class="link-chip ss" href="${esc(ss)}" target="_blank" rel="noopener">Read on Substack</a>`);
   return out.join("");

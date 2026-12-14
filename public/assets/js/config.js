@@ -19,7 +19,7 @@ export const CONFIG = {
     trades: "/data/live/trades.csv",
     prices: "/data/live/prices.csv",
     reviews: "",
-    research: "",
+    research: "/data/live/research.csv",
     history: "/data/live/history.csv",
   },
 };

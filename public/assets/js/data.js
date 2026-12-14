@@ -58,7 +58,7 @@ export const SCHEMAS = {
   },
   prices: { symbol: ["ticker", "stock"], name: ["company", "companyname"], sector: ["industry"], price: ["ltp", "currentprice", "cmp", "lastprice"] },
   reviews: { date: [], title: [], summary: ["notes", "description"], youtube: ["video", "youtubeurl", "youtubelink"], substack: ["post", "article", "substackurl", "substacklink"] },
-  research: { date: [], symbol: ["ticker", "stock"], title: [], summary: ["thesis", "notes", "description"], status: [], youtube: ["video", "youtubeurl", "youtubelink"], substack: ["post", "article", "substackurl", "substacklink"] },
+  research: { date: [], symbol: ["ticker", "stock"], title: [], summary: ["thesis", "notes", "description"], status: [], youtube: ["video", "youtubeurl", "youtubelink"], substack: ["post", "article", "substackurl", "substacklink"], report: ["pdf", "reporturl", "reportlink"] },
   history: { date: ["reviewdate"], invested: ["totalinvested", "investedvalue"], value: ["currentvalue", "portfoliovalue", "marketvalue"], note: ["notes", "comment"] },
 };
 
@@ -281,4 +281,11 @@ export function byDateDesc(rows) {
 export function safeUrl(u) {
   const s = String(u || "").trim();
   return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : "";
+}
+
+/** A full http(s) link, or a path on this site such as /research/report.pdf. */
+export function safeLink(u) {
+  const s = String(u || "").trim();
+  if (/^\/(?!\/)[^\s"'<>\\]*$/.test(s)) return s;
+  return safeUrl(s);
 }
