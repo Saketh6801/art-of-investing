@@ -10,7 +10,3 @@
 
 /data/*
   Cache-Control: public, max-age=300
-
-/research/*
-  ! Content-Security-Policy
-  Cache-Control: public, max-age=86400
