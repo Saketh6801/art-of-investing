@@ -10,14 +10,14 @@ export const CONFIG = {
   substack: "https://sakethreddy008.substack.com",
 
   // The day the portfolio started from Rs 0 (shown on the About page). Format YYYY-MM-DD.
-  startDate: "",
+  startDate: "2026-07-27",
 
   // Published-to-web CSV links, one per tab (File > Share > Publish to web >
   // pick the tab > "Comma-separated values (.csv)" > Publish > copy the link).
-  // While these are empty the site shows built-in sample data, marked "Demo data".
+  // Until a Google Sheet is linked, trades and prices come from the files in /data/live/.
   sheets: {
-    trades: "",
-    prices: "",
+    trades: "/data/live/trades.csv",
+    prices: "/data/live/prices.csv",
     reviews: "",
     research: "",
     history: "",
