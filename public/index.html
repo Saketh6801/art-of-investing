@@ -23,7 +23,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script>try{var t=localStorage.getItem("aoi-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
-  <script>try{var m=new URLSearchParams(location.search).get("m");if(m!=="us"&&m!=="in")m=localStorage.getItem("aoi-market");if(m==="us")document.documentElement.dataset.market="us";if(m==="us"||m==="in")localStorage.setItem("aoi-market",m)}catch(e){}</script>
+  <script>try{var m=new URLSearchParams(location.search).get("m");if(m!=="us"&&m!=="in"&&m!=="all")m=localStorage.getItem("aoi-market");if(m==="us"||m==="all")document.documentElement.dataset.market=m;if(m==="us"||m==="in"||m==="all")localStorage.setItem("aoi-market",m)}catch(e){}</script>
   <link rel="stylesheet" href="/assets/css/styles.css">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Art of Investing — Zero to Portfolio","url":"https://www.artofinvesting.online/"}</script>
 </head>
@@ -49,10 +49,10 @@
   <main id="main">
     <div class="wrap">
       <div class="page-head">
-        <div class="market-tabs" role="group" aria-label="Market"><a href="?m=in" data-market-tab="in">India<span class="cur">₹</span></a><a href="?m=us" data-market-tab="us">US<span class="cur">$</span></a></div>
-        <p class="eyebrow">Live portfolio journal · <span data-market-only="in">India</span><span data-market-only="us">US</span></p>
-        <h1>Building a portfolio from <span data-market-only="in">₹0</span><span data-market-only="us">$0</span>, in public</h1>
-        <p class="lede">Every holding, staged buy and booked profit, tracked straight from my investing sheet. <span data-market-only="in">Prices are Indian equities on NSE.</span><span data-market-only="us">Prices are US stocks, in US dollars.</span></p>
+        <div class="market-tabs" role="group" aria-label="Market"><a href="?m=in" data-market-tab="in">India<span class="cur">₹</span></a><a href="?m=us" data-market-tab="us">US<span class="cur">$</span></a><a href="?m=all" data-market-tab="all">Total<span class="cur">₹</span></a></div>
+        <p class="eyebrow">Live portfolio journal · <span data-market-only="in">India</span><span data-market-only="us">US</span><span data-market-only="all">India + US</span></p>
+        <h1>Building a portfolio from <span data-market-only="in">₹0</span><span data-market-only="all">₹0</span><span data-market-only="us">$0</span>, in public</h1>
+        <p class="lede">Every holding, staged buy and booked profit, tracked straight from my investing sheet. <span data-market-only="in">Prices are Indian equities on NSE.</span><span data-market-only="us">Prices are US stocks, in US dollars.</span><span data-market-only="all">India and US holdings added together, in rupees.</span></p>
         <p class="load-state" data-load-state aria-live="polite">Loading the portfolio…</p>
       </div>
 
@@ -91,6 +91,7 @@
             <div class="seg" role="group" aria-label="Group allocation by">
               <button type="button" data-alloc="stock" aria-pressed="true">Stock</button>
               <button type="button" data-alloc="sector" aria-pressed="false">Sector</button>
+              <button type="button" data-alloc="market" aria-pressed="false" data-market-only="all">Market</button>
             </div>
           </div>
           <div class="alloc"><div class="alloc-chart chart" id="alloc-chart"></div><ul class="legend" id="alloc-legend"></ul></div>

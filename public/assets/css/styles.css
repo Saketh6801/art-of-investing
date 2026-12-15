@@ -299,7 +299,13 @@ tbody tr:hover th { background: var(--surface-2); }
 .market-tabs a { padding: 6px 18px; border-radius: 8px; color: var(--text-2); text-decoration: none; font-weight: 600; font-size: 14px; }
 .market-tabs a:hover { color: var(--text); }
 .market-tabs a .cur { font-weight: 400; color: var(--text-2); margin-left: 4px; }
-html:not([data-market="us"]) .market-tabs a[data-market-tab="in"],
-html[data-market="us"] .market-tabs a[data-market-tab="us"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+html:not([data-market="us"]):not([data-market="all"]) .market-tabs a[data-market-tab="in"],
+html[data-market="us"] .market-tabs a[data-market-tab="us"],
+html[data-market="all"] .market-tabs a[data-market-tab="all"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 html:not([data-market="us"]) [data-market-only="us"],
+html:not([data-market="all"]) [data-market-only="all"],
+html[data-market="all"] [data-market-only="in"],
 html[data-market="us"] [data-market-only="in"] { display: none !important; }
+
+/* Live price indicator */
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pos, #16a34a); margin-right: 6px; vertical-align: middle; }

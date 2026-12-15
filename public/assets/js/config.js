@@ -33,6 +33,12 @@ export const CONFIG = {
     },
   },
 
+  // Live prices: a small Cloudflare Worker that reads the latest NSE (India) and US prices,
+  // plus the dollar-rupee rate for the Total tab. Leave blank to use the Price column only.
+  livePrices: "https://aoi-prices.sakethreddy208.workers.dev",
+  // Used on the Total tab only if the live dollar rate can't be read.
+  fallbackUsdInr: 92,
+
   // Shown on the US tabs until the first US trade is logged.
   usStart: "January 2027",
 };

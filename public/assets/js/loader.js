@@ -29,8 +29,7 @@ async function fetchText(url) {
  * Load the requested tabs. Returns { data: {tab: rows[]}, demo, stale, savedAt, errors }.
  * Tabs that fail are returned as [] so the page still renders.
  */
-export async function loadTabs(tabs) {
-  const market = getMarket();
+export async function loadTabs(tabs, market = getMarket()) {
   const demo = isDemo(market);
   const cache = readCache();
   const out = { data: {}, market, demo, stale: false, savedAt: null, errors: [] };
