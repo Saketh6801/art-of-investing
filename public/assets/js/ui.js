@@ -10,6 +10,7 @@ const inr = new Intl.NumberFormat(mk.locale, { style: "currency", currency: mk.c
 const inr2 = new Intl.NumberFormat(mk.locale, { style: "currency", currency: mk.currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const inrCompact = new Intl.NumberFormat(mk.locale, { style: "currency", currency: mk.currency, notation: "compact", maximumFractionDigits: 1 });
 const num = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
+const qtySmall = new Intl.NumberFormat("en-IN", { maximumSignificantDigits: 4 }); // fractional US shares
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 const ok = (n) => typeof n === "number" && Number.isFinite(n);
@@ -20,7 +21,7 @@ export const fmt = {
   signedInr: (n) => (ok(n) ? (n > 0 ? "+" : n < 0 ? "−" : "") + inr.format(Math.abs(n)) : "—"),
   pct: (n) => (ok(n) ? (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(2) + "%" : "—"),
   plainPct: (n) => (ok(n) ? n.toFixed(1) + "%" : "—"),
-  qty: (n) => (ok(n) ? num.format(n) : "—"),
+  qty: (n) => (ok(n) ? (Math.abs(n) > 0 && Math.abs(n) < 1 ? qtySmall.format(n) : num.format(n)) : "—"),
   date: (d) => (d instanceof Date && !isNaN(d) ? dateFmt.format(d) : "—"),
 };
 export const tone = (n) => (ok(n) ? (n > 0 ? "pos" : n < 0 ? "neg" : "flat") : "flat");
