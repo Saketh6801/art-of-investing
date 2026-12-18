@@ -261,23 +261,32 @@ function drawBenchChart(b, start) {
     else if (g) p.mine = (joinAt * g[gi++]) / 100;
     return p;
   });
+  // Rebase both lines to 100 on the first trading day from inception (or the last day, if none yet).
+  let k = rows.findIndex(([d]) => d >= incK);
+  if (k < 0) k = pts.length - 1;
+  if (k >= 0) {
+    const mk = pts[k].mine, ik = pts[k].idx;
+    for (const p of pts) {
+      if (Number.isFinite(mk) && mk > 0 && Number.isFinite(p.mine)) p.mine = (100 * p.mine) / mk;
+      p.idx = (100 * p.idx) / ik;
+    }
+  }
   const hasMine = pts.length && pts.every((p) => Number.isFinite(p.mine));
   const preShown = bt && preDates.length > 0;
   const defs = [...(hasMine ? [{ key: "mine", name: "My portfolio", color: "--pos-mark", width: 2.5 }] : []), { key: "idx", name: b.name, color: "--series-1" }];
   const lg = $("#bench-legend");
   if (lg) lg.innerHTML = defs.map((s) => `<span><i class="key" style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")
     + (preShown ? `<span><i class="key shade"></i>Backtest, before my first buy</span>` : "");
-  const fromD = new Date(`${(rows[0] || [incK])[0]}T00:00:00`);
   const unit = market === "us" ? "dollar" : "rupee";
   q2("source").textContent = preShown
-    ? `Chart: the past year, both lines start at 100 on ${fmt.date(fromD)}. Before ${fmt.date(start)} (shaded) my line is a backtest: today's holdings, held at today's quantities. From ${fmt.date(start)} it is my real portfolio, chaining each day's gain so money added later doesn't move it. The cards count from inception and every ${unit} put in, so the numbers differ. Daily closes from Yahoo Finance, dividends not included.`
+    ? `Chart: the past year, with both lines set to 100 on ${fmt.date(start)}, my first buy. Before that (shaded) my line is a backtest: today's holdings, held at today's quantities. From ${fmt.date(start)} it is my real portfolio, chaining each day's gain so money added later doesn't move it. The cards count from inception and every ${unit} put in, so the numbers differ. Daily closes from Yahoo Finance, dividends not included.`
     : `Chart: both start at 100 on ${fmt.date(start)}. My line chains each day's gain, so money added later doesn't move it; the cards count every ${unit} put in, so the end numbers can differ. Daily closes from Yahoo Finance, dividends not included.`;
   if (pts.length < 2) {
     $("#bench-chart").innerHTML = `<p class="empty">Both lines start at 100 on ${esc(fmt.date(start))}. The chart draws from the next trading day.</p>`;
     return;
   }
   indexLine($("#bench-chart"), pts, defs, {
-    label: preShown ? `My portfolio and the ${b.name} over the past year, growth of 100. Before ${fmt.date(start)} my line is a backtest of today's holdings.` : `My portfolio and the ${b.name} since ${fmt.date(start)}, growth of 100`,
+    label: preShown ? `My portfolio and the ${b.name} over the past year, both set to 100 on ${fmt.date(start)}. Before ${fmt.date(start)} my line is a backtest of today's holdings.` : `My portfolio and the ${b.name} since ${fmt.date(start)}, growth of 100`,
     splitAt: preShown ? start : null,
   });
 }
