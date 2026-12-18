@@ -18,6 +18,7 @@ let wired = false;
 let benchSeries = null; // closes of the chosen index from the first buy
 const benchCache = new Map(); // index id -> series, loaded once each
 let benchId = null, benchFrom = null, lastTotals = null, myCloses = null;
+let annualOk = false; // a full year since the first buy, so yearly figures can show
 let blendRaw = null, fxNow = null; // Total tab: both indexes and both sets of closes, and today's dollar rate
 
 /* ---------- Load: sheet data once, live prices on every refresh ---------- */
@@ -113,15 +114,24 @@ function render({ state, pf: p, hist, line }) {
   $("[data-card=invested-sub]").textContent = `${fmt.inr(t.grossBought)} bought in total`;
   setPnl("unrealized", t.unrealized, t.unrealizedPct, t.unrealized === null ? "Waiting for live prices" : "");
   setPnl("realized", t.realized, null, pf.realized.length ? `${pf.realized.length} sell${pf.realized.length === 1 ? "" : "s"}, FIFO` : "No sells yet");
-  const cagr = portfolioCAGR(pf.trades, t.value);
-  const cg = $("[data-card=cagr]");
-  cg.textContent = cagr === null ? "—" : fmt.pct(cagr);
-  cg.className = "card-value " + tone(cagr);
+  // A yearly return (CAGR) only after a full year from the first buy; until then, the plain return since inception.
   const startT = pf.trades.length ? pf.trades[0].date : null;
-  const yrs = startT ? (Date.now() - startT.getTime()) / (365 * 864e5) : 0;
-  $("[data-card=cagr-sub]").textContent = cagr === null
-    ? "Shows after the first month"
-    : yrs < 1 ? "Per year · under 1 year of data, so it swings a lot" : `Per year since ${fmt.date(startT)}`;
+  const yearOn = startT ? new Date(startT.getFullYear() + 1, startT.getMonth(), startT.getDate()) : null;
+  annualOk = !!yearOn && Date.now() >= yearOn.getTime();
+  const cg = $("[data-card=cagr]"), cl = $("[data-card=cagr-label]"), cs = $("[data-card=cagr-sub]");
+  if (annualOk) {
+    const cagr = portfolioCAGR(pf.trades, t.value);
+    if (cl) { cl.textContent = "CAGR (XIRR)"; cl.title = "XIRR: yearly return that counts when each amount went in"; }
+    cg.textContent = cagr === null ? "—" : fmt.pct(cagr);
+    cg.className = "card-value " + tone(cagr);
+    cs.textContent = `Per year since ${fmt.date(startT)}`;
+  } else {
+    const ret = startT && t.grossBought ? (t.overall / t.grossBought) * 100 : null;
+    if (cl) { cl.textContent = "Return since inception"; cl.title = "Overall P&L on all the money put in since the first buy"; }
+    cg.textContent = ret === null ? "—" : fmt.pct(ret);
+    cg.className = "card-value " + tone(ret);
+    cs.textContent = startT ? `Since ${fmt.date(startT)}. Yearly return (CAGR) shows from ${fmt.date(yearOn)}.` : "Shows after the first buy";
+  }
   const ov = $("[data-card=overall]");
   ov.textContent = fmt.signedInr(t.overall);
   ov.className = tone(t.overall);
@@ -222,7 +232,7 @@ function renderBench(t) {
     $("#bench-chart").innerHTML = ""; benchDrawn = false;
     return;
   }
-  const x = (n) => (n === null ? "" : ` · ${fmt.pct(n)} a year (XIRR)`);
+  const x = (n) => (n === null || !annualOk ? "" : ` · ${fmt.pct(n)} a year (XIRR)`);
   setCard("mine", c.mine.pct, `${fmt.inr(c.mine.value)} now${x(c.mine.xirr)}`);
   setCard("idx", c.idx.pct, `${fmt.inr(c.idx.value)} now${x(c.idx.xirr)}`);
   setCard("raw", c.raw, `${market === "all" ? "Blended index" : "Index level"}, ${fmt.date(start)} to ${fmt.date(new Date(`${c.asOf}T00:00:00`))}`);
