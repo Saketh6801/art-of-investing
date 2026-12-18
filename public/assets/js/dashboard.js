@@ -2,7 +2,7 @@ import { loadTabs } from "./loader.js";
 import { buildPortfolio, buildHistory, groupBy, portfolioCAGR, cleanSymbol, toNumber, toDate } from "./data.js";
 import { initCommon, showLoadState, fmt, tone, esc, wireSort } from "./ui.js";
 import { donut, returnBars, valueLine, indexLine } from "./charts.js";
-import { BENCHES, fetchIndexSeries, fetchCloses, growthOf100, backtestOf100, compareWithIndex } from "./bench.js";
+import { BENCHES, fetchIndexSeries, fetchCloses, growthOf100, backtestOf100, compareWithIndex, marketValues, blendLevels } from "./bench.js";
 import { getMarket } from "./market.js";
 import { CONFIG } from "./config.js";
 import { fetchLive, applyLive, symbolsOf, marketOpen, liveLine } from "./live.js";
@@ -18,6 +18,7 @@ let wired = false;
 let benchSeries = null; // closes of the chosen index from the first buy
 const benchCache = new Map(); // index id -> series, loaded once each
 let benchId = null, benchFrom = null, lastTotals = null, myCloses = null;
+let blendRaw = null, fxNow = null; // Total tab: both indexes and both sets of closes, and today's dollar rate
 
 /* ---------- Load: sheet data once, live prices on every refresh ---------- */
 const TABS = ["trades", "prices", "history"];
@@ -57,6 +58,7 @@ async function compute(base) {
   applyLive(usP, usS.data.trades, liveUs);
   const fxLive = liveIn && typeof liveIn.usdinr === "number" && liveIn.usdinr > 0 ? liveIn.usdinr : null;
   const fx = fxLive || CONFIG.fallbackUsdInr;
+  fxNow = fx;
   const conv = (v) => { const n = toNumber(v); return n === null ? v : String(n * fx); };
   const usTrades = usS.data.trades.map((r) => ({ ...r, price: conv(r.price), fees: conv(r.fees || 0), _row: `US ${r._row}` }));
   const usPrices = usP.map((r) => ({ ...r, price: conv(r.price) }));
@@ -208,8 +210,12 @@ function renderBench(t) {
     q("verdict")[0].textContent = "";
     return;
   }
-  q("sub")[0].textContent = `Inception ${fmt.date(start)}, my first buy. The middle card puts the same money, on the same days, into the ${b.name}.`;
+  q("sub")[0].textContent = market === "all"
+    ? `Inception ${fmt.date(start)}, my first buy. The middle card puts each India buy into the Nifty 500 and each US buy into the S&P 500, on the same days.`
+    : `Inception ${fmt.date(start)}, my first buy. The middle card puts the same money, on the same days, into the ${b.name}.`;
+  if (market === "all" && blendRaw && !benchSeries) buildBlend(t);
   const c = compareWithIndex(pf.trades, t, benchSeries?.series);
+  if (c && market === "all") blendCards(c, t);
   if (!c) {
     ["mine", "idx", "raw"].forEach((k) => { q(k)[0].textContent = "—"; q(k)[0].className = "card-value"; q(`${k}-sub`)[0].textContent = ""; });
     q("verdict")[0].textContent = `The ${b.name} figures couldn't load right now. Please refresh in a minute.`;
@@ -219,7 +225,7 @@ function renderBench(t) {
   const x = (n) => (n === null ? "" : ` · ${fmt.pct(n)} a year (XIRR)`);
   setCard("mine", c.mine.pct, `${fmt.inr(c.mine.value)} now${x(c.mine.xirr)}`);
   setCard("idx", c.idx.pct, `${fmt.inr(c.idx.value)} now${x(c.idx.xirr)}`);
-  setCard("raw", c.raw, `Index level, ${fmt.date(start)} to ${fmt.date(new Date(`${c.asOf}T00:00:00`))}`);
+  setCard("raw", c.raw, `${market === "all" ? "Blended index" : "Index level"}, ${fmt.date(start)} to ${fmt.date(new Date(`${c.asOf}T00:00:00`))}`);
   const diff = c.mine.pct - c.idx.pct;
   const v = q("verdict")[0];
   if (c.points.length < 2) {
@@ -231,6 +237,29 @@ function renderBench(t) {
     benchDrawn = true;
     drawBenchChart(b, start);
   }
+}
+
+/* Total tab: the blended index, and the closes of both markets in rupees (US at today's dollar rate). */
+const isUs = (tr) => String(tr._row || "").startsWith("US ");
+function buildBlend(t) {
+  const { a, b, ci, cu } = blendRaw, fx = fxNow || CONFIG.fallbackUsdInr;
+  const cuInr = Object.fromEntries(Object.entries(cu).map(([k, rows]) => [k, rows.map(([d, v]) => [d, v * fx])]));
+  const inTr = pf.trades.filter((x) => !isUs(x)), usTr = pf.trades.filter(isUs);
+  const dates = [...new Set([...a.series, ...b.series].map(([d]) => d))].sort();
+  const vIn = marketValues(inTr, ci, dates), vUs = marketValues(usTr, cuInr, dates);
+  const usNow = pf.holdings.filter((h) => h.market === "US").reduce((n, h) => n + (h.value || 0), 0);
+  const w0 = t.value > 0 ? usNow / t.value : 0;
+  const wB = (i) => { const tot = vIn[i - 1] + vUs[i - 1]; return tot > 0 ? vUs[i - 1] / tot : w0; };
+  benchSeries = { series: blendLevels(dates, a.series, b.series, wB) };
+  myCloses = { ...ci, ...cuInr };
+}
+/* Total tab cards: India buys go into the Nifty 500, US buys into the S&P 500, then both are added up. */
+function blendCards(c, t) {
+  const { a, b } = blendRaw;
+  const inTr = pf.trades.filter((x) => !isUs(x)), usTr = pf.trades.filter(isUs);
+  const parts = [inTr.length ? compareWithIndex(inTr, t, a.series) : null, usTr.length ? compareWithIndex(usTr, t, b.series) : null].filter(Boolean);
+  const value = parts.reduce((n, p) => n + p.idx.value, 0), gain = parts.reduce((n, p) => n + p.idx.gain, 0);
+  c.idx = { value, gain, pct: c.bought ? (gain / c.bought) * 100 : null, xirr: portfolioCAGR(pf.trades, value) };
 }
 
 /* The chart: the past year. Before my first buy my line is a backtest of today's holdings (shaded);
@@ -278,8 +307,9 @@ function drawBenchChart(b, start) {
   if (lg) lg.innerHTML = defs.map((s) => `<span><i class="key" style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")
     + (preShown ? `<span><i class="key shade"></i>Backtest, before my first buy</span>` : "");
   const unit = market === "us" ? "dollar" : "rupee";
+  const blendNote = market === "all" ? " The blue line is a blend: each day it moves with the Nifty 500 and the S&P 500 in the same split as my money in India and the US (before my first buy, today's split). US amounts are in rupees at today's dollar rate, so currency moves are left out." : "";
   q2("source").textContent = preShown
-    ? `Chart: the past year, with both lines set to 100 on ${fmt.date(start)}, my first buy. Before that (shaded) my line is a backtest: today's holdings, held at today's quantities. From ${fmt.date(start)} it is my real portfolio, chaining each day's gain so money added later doesn't move it. The cards count from inception and every ${unit} put in, so the numbers differ. Daily closes from Yahoo Finance, dividends not included.`
+    ? `Chart: the past year, with both lines set to 100 on ${fmt.date(start)}, my first buy. Before that (shaded) my line is a backtest: today's holdings, held at today's quantities. From ${fmt.date(start)} it is my real portfolio, chaining each day's gain so money added later doesn't move it. The cards count from inception and every ${unit} put in, so the numbers differ.${blendNote} Daily closes from Yahoo Finance, dividends not included.`
     : `Chart: both start at 100 on ${fmt.date(start)}. My line chains each day's gain, so money added later doesn't move it; the cards count every ${unit} put in, so the end numbers can differ. Daily closes from Yahoo Finance, dividends not included.`;
   if (pts.length < 2) {
     $("#bench-chart").innerHTML = `<p class="empty">Both lines start at 100 on ${esc(fmt.date(start))}. The chart draws from the next trading day.</p>`;
@@ -301,7 +331,7 @@ async function loadBench(id) {
 function setupBenchPicker() {
   const list = BENCHES[market], sel = $("#bench-select");
   let saved = null;
-  try { saved = localStorage.getItem(`aoi-bench-${market}`); } catch {}
+  try { saved = localStorage.getItem(`aoi-bench2-${market}`); } catch {}
   benchId = list.some((x) => x.id === saved) ? saved : list[0].id;
   const cur = list.find((x) => x.id === benchId);
   document.querySelectorAll('[data-bench="name"]').forEach((e) => (e.textContent = cur.name));
@@ -311,7 +341,7 @@ function setupBenchPicker() {
   sel.closest(".bench-pick").hidden = false;
   sel.addEventListener("change", async () => {
     benchId = sel.value;
-    try { localStorage.setItem(`aoi-bench-${market}`, benchId); } catch {}
+    try { localStorage.setItem(`aoi-bench2-${market}`, benchId); } catch {}
     sel.disabled = true;
     try { benchSeries = await loadBench(benchId); } finally { sel.disabled = false; }
     benchDrawn = false;
@@ -331,7 +361,7 @@ function setPnl(key, n, pct, sub) {
 (async () => {
   if (BENCHES[market]) {
     let s0 = null;
-    try { s0 = localStorage.getItem(`aoi-bench-${market}`); } catch {}
+    try { s0 = localStorage.getItem(`aoi-bench2-${market}`); } catch {}
     const b0 = BENCHES[market].find((x) => x.id === s0) || BENCHES[market][0];
     document.querySelectorAll('[data-bench="name"]').forEach((e) => (e.textContent = b0.name));
   }
@@ -344,7 +374,20 @@ function setPnl(key, n, pct, sub) {
     document.body.dataset.ready = "true";
     return;
   }
-  if (BENCHES[market] && base.s.data.trades.length) {
+  if (market === "all" && (base.inS.data.trades.length || base.usS.data.trades.length)) {
+    const d = [...base.inS.data.trades, ...base.usS.data.trades].map((r) => toDate(r.date)).filter(Boolean).sort((x, y) => x - y)[0];
+    if (d) {
+      const yearAgo = new Date(); yearAgo.setHours(0, 0, 0, 0); yearAgo.setFullYear(yearAgo.getFullYear() - 1); yearAgo.setDate(yearAgo.getDate() - 7);
+      benchFrom = d < yearAgo ? d : yearAgo; setupBenchPicker();
+      const sy = (st) => [...new Set(st.data.trades.map((r) => cleanSymbol(r.symbol)).filter(Boolean))];
+      const [a, b, ci, cu] = await Promise.all([
+        fetchIndexSeries("in", benchFrom, "NIFTY500"), fetchIndexSeries("us", benchFrom, "SP500"),
+        base.inS.data.trades.length ? fetchCloses("in", benchFrom, sy(base.inS)) : null,
+        base.usS.data.trades.length ? fetchCloses("us", benchFrom, sy(base.usS)) : null,
+      ]);
+      if (a && b) blendRaw = { a, b, ci: ci || {}, cu: cu || {} };
+    }
+  } else if (BENCHES[market] && base.s.data.trades.length) {
     const d = base.s.data.trades.map((r) => toDate(r.date)).filter(Boolean).sort((a, b) => a - b)[0];
     if (d) {
       const yearAgo = new Date(); yearAgo.setHours(0, 0, 0, 0); yearAgo.setFullYear(yearAgo.getFullYear() - 1); yearAgo.setDate(yearAgo.getDate() - 7);

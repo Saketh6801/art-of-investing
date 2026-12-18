@@ -4,8 +4,10 @@ import { portfolioCAGR } from "./data.js";
 
 // The first index in each list is the default; more than one shows a picker on that tab.
 export const BENCHES = {
-  in: [{ id: "NIFTY50", name: "Nifty 50" }, { id: "NIFTY500", name: "Nifty 500" }],
+  in: [{ id: "NIFTY500", name: "Nifty 500" }, { id: "NIFTY50", name: "Nifty 50" }],
   us: [{ id: "SP500", name: "S&P 500" }, { id: "QQQ", name: "QQQ (Nasdaq-100)" }],
+  // Total: India money in the Nifty 500, US money in the S&P 500 (see blendLevels).
+  all: [{ id: "BLEND", name: "Nifty 500 + S&P 500" }],
 };
 export const BENCH = { in: BENCHES.in[0], us: BENCHES.us[0] };
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -112,4 +114,39 @@ export function backtestOf100(qty, closes, dates) {
     return idx;
   });
   return any ? out : null;
+}
+
+/** Value of the holdings at the end of each date (after that day's trades). Missing closes carry the last close or trade price. */
+export function marketValues(trades, closes, dates) {
+  const at = (s, d, fallback) => { let c = null; for (const [sd, v] of closes[s] || []) { if (sd <= d) c = v; else break; } return c ?? fallback; };
+  const qty = new Map(), lastPx = new Map();
+  let ti = 0;
+  return dates.map((d) => {
+    while (ti < trades.length && ymd(trades[ti].date) <= d) {
+      const t = trades[ti++];
+      qty.set(t.symbol, Math.max(0, (qty.get(t.symbol) || 0) + (t.type === "BUY" ? 1 : -1) * t.qty));
+      lastPx.set(t.symbol, t.price);
+    }
+    let v = 0;
+    for (const [s, q] of qty) if (q > 1e-9) v += q * at(s, d, lastPx.get(s));
+    return v;
+  });
+}
+
+/**
+ * A blended index on the given dates, starting at 100: each day it moves with index A and index B
+ * in the split given by wB(i) (the weight of B for the move into dates[i]). Closes carry forward,
+ * so a holiday in one market is a flat day for that index.
+ */
+export function blendLevels(dates, a, b, wB) {
+  const carry = (s) => { const m = new Map(s); let last = null; return dates.map((d) => { if (m.has(d)) last = m.get(d); return last; }); };
+  const A = carry(a), B = carry(b);
+  let lvl = 100;
+  return dates.map((d, i) => {
+    if (i > 0) {
+      const ra = A[i - 1] && A[i] ? A[i] / A[i - 1] - 1 : 0, rb = B[i - 1] && B[i] ? B[i] / B[i - 1] - 1 : 0, w = wB(i);
+      lvl *= 1 + (1 - w) * ra + w * rb;
+    }
+    return [d, lvl];
+  });
 }
