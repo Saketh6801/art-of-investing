@@ -14,6 +14,7 @@ const series = () => Array.from({ length: 7 }, (_, i) => css(`--series-${i + 1}`
 
 /** Re-render on resize and theme change. */
 function responsive(container, draw) {
+  container._chartOff?.();
   let w = 0;
   const run = () => { container.innerHTML = ""; draw(container.clientWidth || 320); };
   const ro = typeof ResizeObserver !== "undefined"
@@ -21,6 +22,7 @@ function responsive(container, draw) {
     : null;
   ro?.observe(container);
   document.addEventListener("themechange", run);
+  container._chartOff = () => { ro?.disconnect(); document.removeEventListener("themechange", run); };
   w = container.clientWidth; run();
 }
 
@@ -229,7 +231,7 @@ export function indexLine(container, points, defs, { label = "Growth of 100" } =
     if (lo < 100 && hi > 100) el("line", { x1: m.l, x2: w - m.r, y1: y(100), y2: y(100), class: "grid", "stroke-dasharray": "4 4" }, svg);
     defs.slice().reverse().forEach((s) => {
       const d = points.map((p, i) => `${i ? "L" : "M"}${x(p.date.getTime())},${y(p[s.key])}`).join(" ");
-      el("path", { d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      el("path", { d, fill: "none", stroke: css(s.color), "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round", ...(s.dash ? { "stroke-dasharray": s.dash } : {}) }, svg);
       el("circle", { cx: x(t1), cy: y(points[points.length - 1][s.key]), r: 4.5, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2 }, svg);
     });
     const cross = el("line", { y1: m.t, y2: h - m.b, class: "crosshair", visibility: "hidden" }, svg);

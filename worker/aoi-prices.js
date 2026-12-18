@@ -22,14 +22,14 @@ async function quote(sym, market, raw) {
 const DAY = 86400;
 const ymd = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 
-async function history(sym, days, interval, ttl = 21600) {
+async function history(sym, days, interval, ttl = 21600, raw = false) {
   const p2 = Math.floor(Date.now() / 1000), p1 = p2 - days * DAY;
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=${interval}&events=div%2Csplit`;
   const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; aoi-prices/1.0)", "Accept": "application/json" }, cf: { cacheTtl: ttl, cacheEverything: true } });
   if (!r.ok) throw new Error(`yahoo ${r.status}`);
   const res = (await r.json())?.chart?.result?.[0];
   const ts = res?.timestamp || [];
-  const adj = res?.indicators?.adjclose?.[0]?.adjclose || res?.indicators?.quote?.[0]?.close || [];
+  const adj = (raw ? null : res?.indicators?.adjclose?.[0]?.adjclose) || res?.indicators?.quote?.[0]?.close || [];
   const map = new Map();
   ts.forEach((t, i) => { if (typeof adj[i] === "number" && adj[i] > 0) map.set(ymd(t), adj[i]); });
   if (map.size < 2) throw new Error(`no history for ${sym}`);
@@ -79,13 +79,25 @@ async function indexHistory(sym, years) {
 }
 
 // Benchmark index closes from a start date (for "same buys in the index" comparisons).
-const INDEXES = { NIFTY50: { ticker: "^NSEI", name: "Nifty 50" }, SP500: { ticker: "^GSPC", name: "S&P 500" } };
+const INDEXES = { NIFTY50: { ticker: "^NSEI", name: "Nifty 50" }, NIFTY500: { ticker: "^CRSLDX", name: "Nifty 500" }, SP500: { ticker: "^GSPC", name: "S&P 500" }, QQQ: { ticker: "QQQ", name: "QQQ (Nasdaq-100)" } };
 async function indexSeries(id, from) {
   const ix = INDEXES[id];
   const days = Math.min(3700, Math.max(10, Math.ceil((Date.now() - Date.parse(from)) / 864e5) + 10));
   const h = await history(ix.ticker, days, "1d", 900);
   const dates = [...h.keys()].sort();
   return { kind: "series", id, ticker: ix.ticker, name: ix.name, from, series: dates.map((d) => [d, +h.get(d).toFixed(2)]), note: "Price index (dividends not included)" };
+}
+
+// Daily closes (price only, like the index) for each symbol, for the portfolio's growth line.
+async function closesSeries(syms, market, from) {
+  const days = Math.min(3700, Math.max(10, Math.ceil((Date.now() - Date.parse(from)) / 864e5) + 10));
+  const got = await Promise.allSettled(syms.map((s) => history(market === "us" ? s : `${s}.NS`, days, "1d", 900, true)));
+  const closes = {}, errors = {};
+  got.forEach((g, i) => {
+    if (g.status === "fulfilled") closes[syms[i]] = [...g.value.keys()].sort().map((d) => [d, +g.value.get(d).toFixed(4)]);
+    else errors[syms[i]] = String(g.reason?.message || g.reason);
+  });
+  return { kind: "closes", market, from, closes, errors, note: "Daily closes, price only (dividends not included)" };
 }
 
 async function historyRoute(url, h, ctx) {
@@ -100,6 +112,11 @@ async function historyRoute(url, h, ctx) {
       const id = (url.searchParams.get("series") || "").toUpperCase(), from = url.searchParams.get("from") || "";
       if (!INDEXES[id] || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: "bad series" }, 400);
       out = await indexSeries(id, from);
+    } else if (url.searchParams.has("closes")) {
+      const mk = url.searchParams.get("market") === "us" ? "us" : "in", from = url.searchParams.get("from") || "";
+      const syms = [...new Set((url.searchParams.get("closes") || "").toUpperCase().split(",").map((s) => s.trim()).filter(Boolean))].slice(0, 30);
+      if (!syms.length || !syms.every((s) => SYM_RE.test(s)) || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: "bad closes" }, 400);
+      out = await closesSeries(syms, mk, from);
     } else if (url.searchParams.has("basket")) {
       const weights = {};
       for (const part of url.searchParams.get("basket").toUpperCase().split(",").slice(0, 20)) {
@@ -121,7 +138,7 @@ async function historyRoute(url, h, ctx) {
   out.fetchedAt = new Date().toISOString();
   out.source = "Yahoo Finance";
   if (url.searchParams.get("summary") === "1") delete out.series;
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { "Cache-Control": `public, max-age=${out.kind === "series" ? 900 : 21600}` } })));
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { "Cache-Control": `public, max-age=${out.kind === "series" || out.kind === "closes" ? 900 : 21600}` } })));
   return json(out);
 }
 
@@ -132,7 +149,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers: h });
     const url = new URL(request.url);
-    if (url.searchParams.has("basket") || url.searchParams.has("index") || url.searchParams.has("series")) return historyRoute(url, h, ctx);
+    if (url.searchParams.has("basket") || url.searchParams.has("index") || url.searchParams.has("series") || url.searchParams.has("closes")) return historyRoute(url, h, ctx);
     const market = url.searchParams.get("market") === "us" ? "us" : "in";
     const syms = [...new Set((url.searchParams.get("symbols") || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean))].slice(0, 30);
     const wantFx = url.searchParams.get("fx") === "USDINR";

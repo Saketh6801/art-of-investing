@@ -2,11 +2,16 @@
 import { CONFIG } from "./config.js";
 import { portfolioCAGR } from "./data.js";
 
-export const BENCH = { in: { id: "NIFTY50", name: "Nifty 50" }, us: { id: "SP500", name: "S&P 500" } };
+// The first index in each list is the default; more than one shows a picker on that tab.
+export const BENCHES = {
+  in: [{ id: "NIFTY50", name: "Nifty 50" }, { id: "NIFTY500", name: "Nifty 500" }],
+  us: [{ id: "SP500", name: "S&P 500" }, { id: "QQQ", name: "QQQ (Nasdaq-100)" }],
+};
+export const BENCH = { in: BENCHES.in[0], us: BENCHES.us[0] };
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-export async function fetchIndexSeries(market, from) {
-  const b = BENCH[market], base = String(CONFIG.livePrices || "").trim();
+export async function fetchIndexSeries(market, from, id) {
+  const b = (BENCHES[market] || []).find((x) => x.id === id) || BENCH[market], base = String(CONFIG.livePrices || "").trim();
   if (!b || !base || !from) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 12000);
@@ -17,6 +22,47 @@ export async function fetchIndexSeries(market, from) {
     return j.series && j.series.length > 1 ? j : null;
   } catch (e) { console.warn("[Art of Investing] index:", e.message || e); return null; }
   finally { clearTimeout(timer); }
+}
+
+/** Daily closes for the portfolio's own symbols, from the first buy: {SYM: [[YYYY-MM-DD, close]]}. */
+export async function fetchCloses(market, from, symbols) {
+  const base = String(CONFIG.livePrices || "").trim();
+  if (!base || !from || !symbols.length) return null;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  try {
+    const r = await fetch(`${base}/?closes=${encodeURIComponent(symbols.slice(0, 30).join(","))}&market=${market === "us" ? "us" : "in"}&from=${ymd(from)}`, { signal: ctrl.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    return j.closes && Object.keys(j.closes).length ? j.closes : null;
+  } catch (e) { console.warn("[Art of Investing] closes:", e.message || e); return null; }
+  finally { clearTimeout(timer); }
+}
+
+/**
+ * My portfolio as growth of 100 on the given dates (time-weighted: each day's gain is chained,
+ * so money added or taken out doesn't move the line). Starts at 100 on the first date.
+ * A day with no close for a stock uses its last close, or its last trade price.
+ */
+export function growthOf100(trades, closes, dates) {
+  const at = (s, d, fallback) => { let c = null; for (const [sd, v] of closes[s] || []) { if (sd <= d) c = v; else break; } return c ?? fallback; };
+  const qty = new Map(), lastPx = new Map();
+  let ti = 0, idx = 100, prevV = null;
+  return dates.map((d) => {
+    let flow = 0;
+    while (ti < trades.length && ymd(trades[ti].date) <= d) {
+      const t = trades[ti++], sign = t.type === "BUY" ? 1 : -1;
+      qty.set(t.symbol, Math.max(0, (qty.get(t.symbol) || 0) + sign * t.qty));
+      lastPx.set(t.symbol, t.price);
+      flow += t.type === "BUY" ? t.qty * t.price + (t.fees || 0) : -(t.qty * t.price - (t.fees || 0));
+    }
+    let v = 0;
+    for (const [s, q] of qty) if (q > 1e-9) v += q * at(s, d, lastPx.get(s));
+    if (prevV === null) { prevV = v; return 100; }
+    if (prevV > 0) idx *= (v - flow) / prevV;
+    prevV = v;
+    return idx;
+  });
 }
 
 /** trades: [{date, type, qty, price, fees}] sorted by date. series: [[YYYY-MM-DD, close]] sorted. */
