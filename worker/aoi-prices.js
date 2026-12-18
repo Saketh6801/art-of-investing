@@ -22,10 +22,10 @@ async function quote(sym, market, raw) {
 const DAY = 86400;
 const ymd = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 
-async function history(sym, days, interval) {
+async function history(sym, days, interval, ttl = 21600) {
   const p2 = Math.floor(Date.now() / 1000), p1 = p2 - days * DAY;
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?period1=${p1}&period2=${p2}&interval=${interval}&events=div%2Csplit`;
-  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; aoi-prices/1.0)", "Accept": "application/json" }, cf: { cacheTtl: 21600, cacheEverything: true } });
+  const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; aoi-prices/1.0)", "Accept": "application/json" }, cf: { cacheTtl: ttl, cacheEverything: true } });
   if (!r.ok) throw new Error(`yahoo ${r.status}`);
   const res = (await r.json())?.chart?.result?.[0];
   const ts = res?.timestamp || [];
@@ -78,6 +78,16 @@ async function indexHistory(sym, years) {
   };
 }
 
+// Benchmark index closes from a start date (for "same buys in the index" comparisons).
+const INDEXES = { NIFTY50: { ticker: "^NSEI", name: "Nifty 50" }, SP500: { ticker: "^GSPC", name: "S&P 500" } };
+async function indexSeries(id, from) {
+  const ix = INDEXES[id];
+  const days = Math.min(3700, Math.max(10, Math.ceil((Date.now() - Date.parse(from)) / 864e5) + 10));
+  const h = await history(ix.ticker, days, "1d", 900);
+  const dates = [...h.keys()].sort();
+  return { kind: "series", id, ticker: ix.ticker, name: ix.name, from, series: dates.map((d) => [d, +h.get(d).toFixed(2)]), note: "Price index (dividends not included)" };
+}
+
 async function historyRoute(url, h, ctx) {
   const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { ...h, "Content-Type": "application/json", "Cache-Control": "public, max-age=3600", ...extra } });
   const cache = caches.default;
@@ -86,7 +96,11 @@ async function historyRoute(url, h, ctx) {
   if (hit) return json(JSON.parse(await hit.text()), 200, { "X-Cache": "HIT" });
   let out;
   try {
-    if (url.searchParams.has("basket")) {
+    if (url.searchParams.has("series")) {
+      const id = (url.searchParams.get("series") || "").toUpperCase(), from = url.searchParams.get("from") || "";
+      if (!INDEXES[id] || !/^\d{4}-\d{2}-\d{2}$/.test(from)) return json({ error: "bad series" }, 400);
+      out = await indexSeries(id, from);
+    } else if (url.searchParams.has("basket")) {
       const weights = {};
       for (const part of url.searchParams.get("basket").toUpperCase().split(",").slice(0, 20)) {
         const [s, wt] = part.split(":");
@@ -107,7 +121,7 @@ async function historyRoute(url, h, ctx) {
   out.fetchedAt = new Date().toISOString();
   out.source = "Yahoo Finance";
   if (url.searchParams.get("summary") === "1") delete out.series;
-  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { "Cache-Control": "public, max-age=21600" } })));
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(out), { headers: { "Cache-Control": `public, max-age=${out.kind === "series" ? 900 : 21600}` } })));
   return json(out);
 }
 
@@ -118,7 +132,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers: h });
     const url = new URL(request.url);
-    if (url.searchParams.has("basket") || url.searchParams.has("index")) return historyRoute(url, h, ctx);
+    if (url.searchParams.has("basket") || url.searchParams.has("index") || url.searchParams.has("series")) return historyRoute(url, h, ctx);
     const market = url.searchParams.get("market") === "us" ? "us" : "in";
     const syms = [...new Set((url.searchParams.get("symbols") || "").toUpperCase().split(",").map(s => s.trim()).filter(Boolean))].slice(0, 30);
     const wantFx = url.searchParams.get("fx") === "USDINR";

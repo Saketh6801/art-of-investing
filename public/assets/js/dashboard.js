@@ -1,7 +1,8 @@
 import { loadTabs } from "./loader.js";
-import { buildPortfolio, buildHistory, groupBy, portfolioCAGR, cleanSymbol, toNumber } from "./data.js";
+import { buildPortfolio, buildHistory, groupBy, portfolioCAGR, cleanSymbol, toNumber, toDate } from "./data.js";
 import { initCommon, showLoadState, fmt, tone, esc, wireSort } from "./ui.js";
-import { donut, returnBars, valueLine } from "./charts.js";
+import { donut, returnBars, valueLine, indexLine } from "./charts.js";
+import { BENCH, fetchIndexSeries, compareWithIndex } from "./bench.js";
 import { getMarket } from "./market.js";
 import { CONFIG } from "./config.js";
 import { fetchLive, applyLive, symbolsOf, marketOpen, liveLine } from "./live.js";
@@ -14,6 +15,7 @@ const REFRESH_MS = 60000;
 let pf = null;          // latest portfolio, read by the sort and the allocation toggle
 let allocBy = "stock";
 let wired = false;
+let benchSeries = null; // index closes from the first buy, loaded once
 
 /* ---------- Load: sheet data once, live prices on every refresh ---------- */
 const TABS = ["trades", "prices", "history"];
@@ -120,6 +122,7 @@ function render({ state, pf: p, hist, line }) {
   ov.textContent = fmt.signedInr(t.overall);
   ov.className = tone(t.overall);
   $("[data-card=last-trade]").textContent = t.lastTrade ? ` · Last trade ${fmt.date(t.lastTrade)}` : "";
+  renderBench(t);
 
   // Holdings table
   const table = $("#holdings");
@@ -184,6 +187,40 @@ function drawAlloc() {
   donut($("#alloc-chart"), $("#alloc-legend"), items, { centerLabel: allocBy === "sector" ? "Sectors" : allocBy === "market" ? "Markets" : "Holdings" });
 }
 
+/* Me vs the market index, from the first buy (inception). */
+let benchDrawn = false;
+function renderBench(t) {
+  const panel = $("#bench-panel");
+  if (!panel) return;
+  const b = BENCH[market];
+  if (!b) { panel.hidden = true; return; }
+  const q = (k) => document.querySelectorAll(`[data-bench="${k}"]`);
+  q("name").forEach((e) => (e.textContent = b.name));
+  const setCard = (k, pct, sub) => { const e = q(k)[0]; e.textContent = fmt.pct(pct); e.className = `card-value ${tone(pct)}`; q(`${k}-sub`)[0].textContent = sub; };
+  const start = pf.trades.length ? pf.trades[0].date : null;
+  panel.querySelector(".cards").hidden = !start;
+  if (!start) {
+    q("sub")[0].textContent = `The comparison with the ${b.name} starts from the first buy.`;
+    q("verdict")[0].textContent = "";
+    return;
+  }
+  q("sub")[0].textContent = `Inception ${fmt.date(start)}, my first buy. The middle card puts the same money, on the same days, into the ${b.name}.`;
+  const c = compareWithIndex(pf.trades, t, benchSeries?.series);
+  if (!c) { q("verdict")[0].textContent = `The ${b.name} figures couldn't load right now. Please refresh in a minute.`; return; }
+  const x = (n) => (n === null ? "" : ` · ${fmt.pct(n)} a year (XIRR)`);
+  setCard("mine", c.mine.pct, `${fmt.inr(c.mine.value)} now${x(c.mine.xirr)}`);
+  setCard("idx", c.idx.pct, `${fmt.inr(c.idx.value)} now${x(c.idx.xirr)}`);
+  setCard("raw", c.raw, `Index level, ${fmt.date(start)} to ${fmt.date(new Date(`${c.asOf}T00:00:00`))}`);
+  const diff = c.mine.pct - c.idx.pct;
+  const v = q("verdict")[0];
+  v.innerHTML = `On the same ${fmt.inr(c.bought)} put in, my picks are <strong class="${tone(diff)}">${Math.abs(diff).toFixed(2)} points ${diff >= 0 ? "ahead of" : "behind"}</strong> the ${esc(b.name)}.`;
+  q("source")[0].textContent = `${b.name} daily closes from Yahoo Finance (price index, dividends not included). Returns are on all money put in, counting booked profits.`;
+  if (!benchDrawn) {
+    benchDrawn = true;
+    indexLine($("#bench-chart"), c.points, [{ key: "idx", name: b.name, color: "--series-1" }], { label: `${b.name} since ${fmt.date(start)}, growth of 100` });
+  }
+}
+
 function setPnl(key, n, pct, sub) {
   const v = $(`[data-card=${key}]`);
   v.textContent = fmt.signedInr(n);
@@ -202,6 +239,10 @@ function setPnl(key, n, pct, sub) {
     document.querySelectorAll("td.empty, p.empty").forEach((e) => (e.textContent = "Couldn't load right now."));
     document.body.dataset.ready = "true";
     return;
+  }
+  if (BENCH[market] && base.s.data.trades.length) {
+    const d = base.s.data.trades.map((r) => toDate(r.date)).filter(Boolean).sort((a, b) => a - b)[0];
+    if (d) benchSeries = await fetchIndexSeries(market, d);
   }
   render(await compute(base));
   const anyOpen = () => (market === "all" ? marketOpen("in") || marketOpen("us") : marketOpen(market));
