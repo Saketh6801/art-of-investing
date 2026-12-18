@@ -204,20 +204,34 @@ function xTicks(points, width) {
 }
 
 /* ───────────── Line: growth of 100 for one or more series (US Basket page) ───────────── */
-export function indexLine(container, points, defs, { label = "Growth of 100" } = {}) {
+export function indexLine(container, points, defs, { label = "Growth of 100", splitAt = null } = {}) {
   // points: [{date, <key>: number}], defs: [{key, name, color}]
   if (points.length < 2) { container.innerHTML = `<p class="empty">Not enough data yet.</p>`; return; }
   const tip = tooltip();
   const nf = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 });
   responsive(container, (w) => {
     const h = Math.max(220, Math.min(300, w * 0.5));
-    const m = { t: 16, r: 16, b: 28, l: 48 };
-    const t0 = points[0].date.getTime(), t1 = points[points.length - 1].date.getTime();
+    const m = { t: splitAt ? 26 : 16, r: 16, b: 28, l: 48 };
+    const sT = splitAt ? splitAt.getTime() : null;
+    const t0 = points[0].date.getTime(), t1 = Math.max(points[points.length - 1].date.getTime(), sT ?? 0);
     const vals = points.flatMap((p) => defs.map((s) => p[s.key]));
     const [lo, hi, ticks] = niceScale(Math.min(...vals), Math.max(...vals));
     const x = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (w - m.l - m.r);
     const y = (v) => m.t + (1 - (v - lo) / (hi - lo || 1)) * (h - m.t - m.b);
     const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img", "aria-label": label }, container);
+    if (sT !== null) {
+      // Shade the backtest stretch and mark the inception day.
+      const sx = Math.min(w - m.r, Math.max(m.l, x(sT)));
+      el("rect", { x: m.l, y: m.t, width: Math.max(0, sx - m.l), height: Math.max(0, h - m.t - m.b), class: "bt-shade" }, svg);
+      el("line", { x1: sx, x2: sx, y1: m.t - 6, y2: h - m.b, class: "inception-line" }, svg);
+      const nearRight = sx > w - m.r - 70;
+      const it = el("text", { x: nearRight ? sx - 6 : sx + 6, y: m.t - 10, "text-anchor": nearRight ? "end" : "start", class: "axis-label inception-label" }, svg);
+      it.textContent = "Inception";
+      if (sx - m.l > 90) {
+        const bt = el("text", { x: m.l + 8, y: m.t + 14, class: "axis-label" }, svg);
+        bt.textContent = "Backtest";
+      }
+    }
     ticks.forEach((v) => {
       el("line", { x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), class: "grid" }, svg);
       const t = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end", class: "axis-label" }, svg);
@@ -244,7 +258,7 @@ export function indexLine(container, points, defs, { label = "Growth of 100" } =
       const px = x(p.date.getTime());
       cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
       defs.forEach((s, i) => { dots[i].setAttribute("cx", px); dots[i].setAttribute("cy", y(p[s.key])); dots[i].setAttribute("visibility", "visible"); });
-      tip.show(`<strong>${fmt.date(p.date)}</strong>` + defs.map((s) => `<br><span class="key" style="background:var(${s.color})"></span>${esc(s.name)} ${nf.format(p[s.key])}`).join(""), e.clientX, e.clientY);
+      tip.show(`<strong>${fmt.date(p.date)}</strong>${sT !== null && p.date.getTime() < sT ? " (backtest)" : ""}` + defs.map((s) => `<br><span class="key" style="background:var(${s.color})"></span>${esc(s.name)} ${nf.format(p[s.key])}`).join(""), e.clientX, e.clientY);
     });
     hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); tip.hide(); });
   });

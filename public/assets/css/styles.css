@@ -129,7 +129,10 @@ h3 { font-size: 17px; margin: 0 0 6px; }
 .bench-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 6px; font-size: 13px; color: var(--text-2); }
 .bench-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .bench-legend .key { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
-.bench-legend .key.dash { height: 0; border-top: 3px dotted; border-radius: 0; background: none; }
+.bench-legend .key.shade { width: 14px; height: 12px; border-radius: 3px; background: var(--text-2); opacity: .2; }
+.chart .bt-shade { fill: var(--text-2); opacity: .08; }
+.chart .inception-line { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.chart .inception-label { font-weight: 600; fill: var(--text); }
 .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; padding: 2px; background: var(--surface-2); }
 .seg button { border: 0; background: transparent; color: var(--text-2); padding: 5px 12px; font: inherit; font-size: 13px; border-radius: 7px; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-weight: 600; }

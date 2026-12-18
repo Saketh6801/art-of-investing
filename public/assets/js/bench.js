@@ -88,3 +88,28 @@ export function compareWithIndex(trades, totals, series) {
     points: series.filter(([d]) => d >= ymd(start)).map(([d, v]) => ({ date: new Date(`${d}T00:00:00`), idx: (100 * v) / closeOn(start) })),
   };
 }
+
+/**
+ * Backtest for the time before my first buy: today's holdings, held at today's quantities,
+ * as growth of 100 on the given dates. Each day chains the gain of the stocks that have a close
+ * on both days, so a stock listed later simply joins when it starts trading.
+ * Returns null when no holding has any close in the window.
+ */
+export function backtestOf100(qty, closes, dates) {
+  const maps = [...qty].filter(([s, q]) => q > 1e-9 && closes[s]?.length).map(([s, q]) => [q, new Map(closes[s])]);
+  if (!maps.length || !dates.length) return null;
+  const last = maps.map(() => null);
+  let idx = 100, any = false;
+  const out = dates.map((d) => {
+    let num = 0, den = 0;
+    maps.forEach(([q, m], i) => {
+      const c = m.get(d);
+      if (c == null) return;
+      if (last[i] != null) { num += q * c; den += q * last[i]; }
+      last[i] = c; any = true;
+    });
+    if (den > 0) idx *= num / den;
+    return idx;
+  });
+  return any ? out : null;
+}

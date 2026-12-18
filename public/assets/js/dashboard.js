@@ -2,7 +2,7 @@ import { loadTabs } from "./loader.js";
 import { buildPortfolio, buildHistory, groupBy, portfolioCAGR, cleanSymbol, toNumber, toDate } from "./data.js";
 import { initCommon, showLoadState, fmt, tone, esc, wireSort } from "./ui.js";
 import { donut, returnBars, valueLine, indexLine } from "./charts.js";
-import { BENCHES, fetchIndexSeries, fetchCloses, growthOf100, compareWithIndex } from "./bench.js";
+import { BENCHES, fetchIndexSeries, fetchCloses, growthOf100, backtestOf100, compareWithIndex } from "./bench.js";
 import { getMarket } from "./market.js";
 import { CONFIG } from "./config.js";
 import { fetchLive, applyLive, symbolsOf, marketOpen, liveLine } from "./live.js";
@@ -227,22 +227,61 @@ function renderBench(t) {
     setCard("raw", null, "From the next trading day");
     v.textContent = `The ${b.name} side fills in after the next trading day's close, so both have had a day to move from my first buy.`;
   } else v.innerHTML = `On the same ${fmt.inr(c.bought)} put in, my picks are <strong class="${tone(diff)}">${Math.abs(diff).toFixed(2)} points ${diff >= 0 ? "ahead of" : "behind"}</strong> the ${esc(b.name)}.`;
-  q("source")[0].textContent = `Chart: both start at 100 on ${fmt.date(start)}. My line chains each day's gain, so money added later doesn't move it; the cards count every ${market === "us" ? "dollar" : "rupee"} put in, so the end numbers can differ. Daily closes from Yahoo Finance, dividends not included.`;
   if (!benchDrawn) {
     benchDrawn = true;
-    const ymdOf = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-    const mine = myCloses ? growthOf100(pf.trades, myCloses, c.points.map((p) => ymdOf(p.date))) : null;
-    const pts = mine ? c.points.map((p, i) => ({ ...p, mine: mine[i] })) : c.points;
-    const defs = [...(mine ? [{ key: "mine", name: "My portfolio", color: "--pos-mark", width: 2.5 }] : []), { key: "idx", name: b.name, color: "--series-1", dash: "5 5" }];
-    const lg = $("#bench-legend");
-    if (lg) lg.innerHTML = defs.map((s) => `<span><i class="key${s.dash ? " dash" : ""}" style="${s.dash ? "border-top-color" : "background"}:var(${s.color})"></i>${esc(s.name)}</span>`).join("");
-    if (pts.length < 2) {
-      $("#bench-chart").innerHTML = `<p class="empty">Both lines start at 100 on ${esc(fmt.date(start))}. The chart draws from the next trading day.</p>`;
-    } else {
-      indexLine($("#bench-chart"), pts, defs, { label: `My portfolio and the ${b.name} since ${fmt.date(start)}, growth of 100` });
-    }
+    drawBenchChart(b, start);
   }
 }
+
+/* The chart: the past year. Before my first buy my line is a backtest of today's holdings (shaded);
+   from the first buy it is the real portfolio, joined on so the line runs on without a break. */
+function drawBenchChart(b, start) {
+  const ymdOf = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const yearAgo = new Date(); yearAgo.setHours(0, 0, 0, 0); yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+  const incK = ymdOf(start);
+  const series = benchSeries?.series || [];
+  let from = ymdOf(start < yearAgo ? start : yearAgo);
+  // Current quantities, for the backtest.
+  const qty = new Map();
+  for (const t of pf.trades) qty.set(t.symbol, Math.max(0, (qty.get(t.symbol) || 0) + (t.type === "BUY" ? 1 : -1) * t.qty));
+  let rows = series.filter(([d]) => d >= from);
+  const preDates = rows.filter(([d]) => d < incK).map(([d]) => d), postDates = rows.filter(([d]) => d >= incK).map(([d]) => d);
+  // The backtest runs up to and including the first trading day from inception, so the real line joins it there.
+  const btDates = postDates.length ? [...preDates, postDates[0]] : preDates;
+  const bt = myCloses && preDates.length ? backtestOf100(qty, myCloses, btDates) : null;
+  if (!bt) { from = incK; rows = series.filter(([d]) => d >= incK); }
+  const shown = rows.map(([d]) => d);
+  const g = myCloses ? growthOf100(pf.trades, myCloses, shown.filter((d) => d >= incK)) : null;
+  const joinAt = bt && postDates.length ? bt[bt.length - 1] : 100;
+  const i0 = rows.length ? rows[0][1] : null;
+  let gi = 0;
+  const pts = rows.map(([d, v], i) => {
+    const p = { date: new Date(`${d}T00:00:00`), idx: (100 * v) / i0 };
+    if (d < incK) { if (bt) p.mine = bt[i]; }
+    else if (g) p.mine = (joinAt * g[gi++]) / 100;
+    return p;
+  });
+  const hasMine = pts.length && pts.every((p) => Number.isFinite(p.mine));
+  const preShown = bt && preDates.length > 0;
+  const defs = [...(hasMine ? [{ key: "mine", name: "My portfolio", color: "--pos-mark", width: 2.5 }] : []), { key: "idx", name: b.name, color: "--series-1" }];
+  const lg = $("#bench-legend");
+  if (lg) lg.innerHTML = defs.map((s) => `<span><i class="key" style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join("")
+    + (preShown ? `<span><i class="key shade"></i>Backtest, before my first buy</span>` : "");
+  const fromD = new Date(`${(rows[0] || [incK])[0]}T00:00:00`);
+  const unit = market === "us" ? "dollar" : "rupee";
+  q2("source").textContent = preShown
+    ? `Chart: the past year, both lines start at 100 on ${fmt.date(fromD)}. Before ${fmt.date(start)} (shaded) my line is a backtest: today's holdings, held at today's quantities. From ${fmt.date(start)} it is my real portfolio, chaining each day's gain so money added later doesn't move it. The cards count from inception and every ${unit} put in, so the numbers differ. Daily closes from Yahoo Finance, dividends not included.`
+    : `Chart: both start at 100 on ${fmt.date(start)}. My line chains each day's gain, so money added later doesn't move it; the cards count every ${unit} put in, so the end numbers can differ. Daily closes from Yahoo Finance, dividends not included.`;
+  if (pts.length < 2) {
+    $("#bench-chart").innerHTML = `<p class="empty">Both lines start at 100 on ${esc(fmt.date(start))}. The chart draws from the next trading day.</p>`;
+    return;
+  }
+  indexLine($("#bench-chart"), pts, defs, {
+    label: preShown ? `My portfolio and the ${b.name} over the past year, growth of 100. Before ${fmt.date(start)} my line is a backtest of today's holdings.` : `My portfolio and the ${b.name} since ${fmt.date(start)}, growth of 100`,
+    splitAt: preShown ? start : null,
+  });
+}
+const q2 = (k) => document.querySelector(`[data-bench="${k}"]`);
 
 async function loadBench(id) {
   if (!benchCache.has(id)) benchCache.set(id, await fetchIndexSeries(market, benchFrom, id));
@@ -299,9 +338,10 @@ function setPnl(key, n, pct, sub) {
   if (BENCHES[market] && base.s.data.trades.length) {
     const d = base.s.data.trades.map((r) => toDate(r.date)).filter(Boolean).sort((a, b) => a - b)[0];
     if (d) {
-      benchFrom = d; setupBenchPicker();
+      const yearAgo = new Date(); yearAgo.setHours(0, 0, 0, 0); yearAgo.setFullYear(yearAgo.getFullYear() - 1); yearAgo.setDate(yearAgo.getDate() - 7);
+      benchFrom = d < yearAgo ? d : yearAgo; setupBenchPicker();
       const syms = [...new Set(base.s.data.trades.map((r) => cleanSymbol(r.symbol)).filter(Boolean))];
-      [benchSeries, myCloses] = await Promise.all([loadBench(benchId), fetchCloses(market, d, syms)]);
+      [benchSeries, myCloses] = await Promise.all([loadBench(benchId), fetchCloses(market, benchFrom, syms)]);
     }
   }
   render(await compute(base));
