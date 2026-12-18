@@ -309,3 +309,10 @@ html[data-market="us"] [data-market-only="in"] { display: none !important; }
 
 /* Live price indicator */
 .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--pos, #16a34a); margin-right: 6px; vertical-align: middle; }
+
+/* US Basket page */
+.cards.cards-4 { grid-template-columns: repeat(4, 1fr); }
+.plain-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 14px; line-height: 1.55; }
+.holding-sym { display: block; font-size: 12px; color: var(--text-2); }
+@media (max-width: 900px) { .cards.cards-4 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .cards.cards-4 { grid-template-columns: 1fr; } }

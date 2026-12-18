@@ -200,3 +200,50 @@ function xTicks(points, width) {
   for (let i = 0; i < n; i++) out.push(points[Math.round((i * (points.length - 1)) / (n - 1))]);
   return out;
 }
+
+/* ───────────── Line: growth of 100 for one or more series (US Basket page) ───────────── */
+export function indexLine(container, points, defs, { label = "Growth of 100" } = {}) {
+  // points: [{date, <key>: number}], defs: [{key, name, color}]
+  if (points.length < 2) { container.innerHTML = `<p class="empty">Not enough data yet.</p>`; return; }
+  const tip = tooltip();
+  const nf = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 });
+  responsive(container, (w) => {
+    const h = Math.max(220, Math.min(300, w * 0.5));
+    const m = { t: 16, r: 16, b: 28, l: 48 };
+    const t0 = points[0].date.getTime(), t1 = points[points.length - 1].date.getTime();
+    const vals = points.flatMap((p) => defs.map((s) => p[s.key]));
+    const [lo, hi, ticks] = niceScale(Math.min(...vals), Math.max(...vals));
+    const x = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (w - m.l - m.r);
+    const y = (v) => m.t + (1 - (v - lo) / (hi - lo || 1)) * (h - m.t - m.b);
+    const svg = el("svg", { viewBox: `0 0 ${w} ${h}`, width: w, height: h, role: "img", "aria-label": label }, container);
+    ticks.forEach((v) => {
+      el("line", { x1: m.l, x2: w - m.r, y1: y(v), y2: y(v), class: "grid" }, svg);
+      const t = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end", class: "axis-label" }, svg);
+      t.textContent = nf.format(v);
+    });
+    const long = t1 - t0 > 3 * 365 * 86400000;
+    xTicks(points, w - m.l - m.r).forEach((p) => {
+      const t = el("text", { x: x(p.date.getTime()), y: h - 8, "text-anchor": "middle", class: "axis-label" }, svg);
+      t.textContent = long ? String(p.date.getFullYear()) : p.date.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+    });
+    if (lo < 100 && hi > 100) el("line", { x1: m.l, x2: w - m.r, y1: y(100), y2: y(100), class: "grid", "stroke-dasharray": "4 4" }, svg);
+    defs.slice().reverse().forEach((s) => {
+      const d = points.map((p, i) => `${i ? "L" : "M"}${x(p.date.getTime())},${y(p[s.key])}`).join(" ");
+      el("path", { d, fill: "none", stroke: css(s.color), "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      el("circle", { cx: x(t1), cy: y(points[points.length - 1][s.key]), r: 4.5, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2 }, svg);
+    });
+    const cross = el("line", { y1: m.t, y2: h - m.b, class: "crosshair", visibility: "hidden" }, svg);
+    const dots = defs.map((s) => el("circle", { r: 4.5, fill: css(s.color), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }, svg));
+    const hit = el("rect", { x: m.l, y: m.t, width: Math.max(0, w - m.l - m.r), height: Math.max(0, h - m.t - m.b), fill: "transparent" }, svg);
+    const nearest = (cx) => points.reduce((best, p) => (Math.abs(x(p.date.getTime()) - cx) < Math.abs(x(best.date.getTime()) - cx) ? p : best), points[0]);
+    hit.addEventListener("pointermove", (e) => {
+      const b = svg.getBoundingClientRect();
+      const p = nearest(((e.clientX - b.left) / b.width) * w);
+      const px = x(p.date.getTime());
+      cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("visibility", "visible");
+      defs.forEach((s, i) => { dots[i].setAttribute("cx", px); dots[i].setAttribute("cy", y(p[s.key])); dots[i].setAttribute("visibility", "visible"); });
+      tip.show(`<strong>${fmt.date(p.date)}</strong>` + defs.map((s) => `<br><span class="key" style="background:var(${s.color})"></span>${esc(s.name)} ${nf.format(p[s.key])}`).join(""), e.clientX, e.clientY);
+    });
+    hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); dots.forEach((d) => d.setAttribute("visibility", "hidden")); tip.hide(); });
+  });
+}

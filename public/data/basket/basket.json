@@ -1,0 +1,63 @@
+{
+ "name": "US Basket",
+ "inception": "2026-12-18",
+ "rebalance": "monthly",
+ "benchmark": "VOO",
+ "index20y": "SPY",
+ "holdings": [
+  {
+   "symbol": "SSO",
+   "name": "ProShares Ultra S&P500",
+   "type": "2x S&P 500 ETF",
+   "weight": 15.36
+  },
+  {
+   "symbol": "SCHD",
+   "name": "Schwab US Dividend Equity ETF",
+   "type": "Dividend ETF",
+   "weight": 14.39
+  },
+  {
+   "symbol": "XLV",
+   "name": "Health Care Select Sector SPDR ETF",
+   "type": "Health care ETF",
+   "weight": 13.31
+  },
+  {
+   "symbol": "SOXX",
+   "name": "iShares Semiconductor ETF",
+   "type": "Semiconductor ETF",
+   "weight": 10.9
+  },
+  {
+   "symbol": "QLD",
+   "name": "ProShares Ultra QQQ",
+   "type": "2x Nasdaq-100 ETF",
+   "weight": 10.65
+  },
+  {
+   "symbol": "QQQM",
+   "name": "Invesco NASDAQ 100 ETF",
+   "type": "Nasdaq-100 ETF",
+   "weight": 10.02
+  },
+  {
+   "symbol": "MELI",
+   "name": "MercadoLibre",
+   "type": "Stock",
+   "weight": 9.75
+  },
+  {
+   "symbol": "VOO",
+   "name": "Vanguard S&P 500 ETF",
+   "type": "S&P 500 ETF",
+   "weight": 7.86
+  },
+  {
+   "symbol": "NFLX",
+   "name": "Netflix",
+   "type": "Stock",
+   "weight": 7.77
+  }
+ ]
+}
