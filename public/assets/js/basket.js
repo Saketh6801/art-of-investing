@@ -2,7 +2,9 @@
 import { CONFIG } from "./config.js";
 import { initCommon, fmt, esc, tone } from "./ui.js";
 import { indexLine } from "./charts.js";
-import { fetchLive } from "./live.js";
+import { fetchLive, applyLive } from "./live.js";
+import { loadTabs } from "./loader.js";
+import { buildPortfolio } from "./data.js";
 
 initCommon();
 const $ = (k) => document.querySelector(`[data-b="${k}"]`);
@@ -42,6 +44,23 @@ async function main() {
   ]);
   renderTable(b, bt, live);
 
+  // Since inception: my real buys from the first one (18 Dec 2026), valued at today's prices.
+  // Same figure as "Return since inception" on the US tab of the dashboard.
+  let realDone = false;
+  try {
+    const s = await loadTabs(["trades", "prices"], "us");
+    if (s?.data?.trades?.length) {
+      const prices = s.data.prices.map((r) => ({ ...r }));
+      applyLive(prices, s.data.trades, live);
+      const t = buildPortfolio(s.data.trades, prices).totals;
+      if (t.grossBought > 0) {
+        setVal("since", (t.overall / t.grossBought) * 100);
+        $("since-sub").textContent = `My real buys since ${fmt.date(inception)}: $${t.grossBought.toFixed(2)} put in, $${t.value.toFixed(2)} now`;
+        realDone = true;
+      }
+    }
+  } catch (e) { console.warn(e); }
+
   if (bt?.series?.length) {
     const pts = bt.series.map(([d, v, k]) => ({ date: toDate(d), basket: v, bench: k }));
     setVal("y1", bt.basketReturn);
@@ -53,9 +72,10 @@ async function main() {
       { key: "basket", name: "Basket", color: "--series-3" },
       { key: "bench", name: "S&P 500 (VOO)", color: "--series-1" },
     ], { label: "Basket versus S&P 500 over the last year" });
-    // Since inception: from the close on the inception day.
+    // Fallback when the trades can't load: the model basket from the close on the inception day.
     const i0 = pts.findIndex((p) => p.date >= inception);
-    if (i0 >= 0 && i0 < pts.length - 1) {
+    if (realDone) { /* already set from my real buys */ }
+    else if (i0 >= 0 && i0 < pts.length - 1) {
       setVal("since", (pts[pts.length - 1].basket / pts[i0].basket - 1) * 100);
       $("since-sub").textContent = `${fmt.date(pts[i0].date)} close to ${fmt.date(pts[pts.length - 1].date)} close`;
     } else {
