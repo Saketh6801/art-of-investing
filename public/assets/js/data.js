@@ -114,6 +114,7 @@ function tradeType(t) {
   const s = String(t || "").trim().toUpperCase();
   if (["BUY", "B", "PURCHASE"].includes(s)) return "BUY";
   if (["SELL", "S", "SALE"].includes(s)) return "SELL";
+  if (["DIV", "DIVIDEND"].includes(s)) return "DIV";
   return null;
 }
 
@@ -136,6 +137,7 @@ export function buildPortfolio(tradeRows, priceRows) {
   }
 
   const trades = [];
+  const dividends = [];
   tradeRows.forEach((r, i) => {
     const date = toDate(r.date);
     const symbol = cleanSymbol(r.symbol);
@@ -147,12 +149,17 @@ export function buildPortfolio(tradeRows, priceRows) {
     const problems = [];
     if (!date) problems.push("date");
     if (!symbol) problems.push("symbol");
-    if (!type) problems.push("type (BUY or SELL)");
+    if (!type) problems.push("type (BUY, SELL or DIV)");
     if (!(qty > 0)) problems.push("qty");
     if (!(price >= 0) || price === null) problems.push("price");
     if (problems.length) { notes.push(`Trades row ${r._row}: skipped, check ${problems.join(", ")}.`); return; }
-    trades.push({ date, symbol, type, qty, price, fees, tranche: r.tranche || "", notes: r.notes || "", _i: i, _row: r._row });
+    const row = { date, symbol, type, qty, price, fees, tranche: r.tranche || "", notes: r.notes || "", _i: i, _row: r._row };
+    // A dividend is cash in: Qty x Price is the amount (log it as Qty 1, Price = amount). It never changes holdings.
+    if (type === "DIV") { row.amount = qty * price - fees; dividends.push(row); return; }
+    trades.push(row);
   });
+  dividends.sort((a, b) => a.date - b.date || a._i - b._i);
+  const dividendTotal = dividends.reduce((s, d) => s + d.amount, 0);
   trades.sort((a, b) => a.date - b.date || a._i - b._i);
 
   const lots = new Map(); // symbol -> [{qty, unitCost, date}]
@@ -237,12 +244,13 @@ export function buildPortfolio(tradeRows, priceRows) {
   })).sort((a, b) => b.last - a.last);
 
   return {
-    trades, holdings, realized, realizedList, notes,
+    trades, dividends, holdings, realized, realizedList, notes,
     totals: {
       invested, value, unrealized,
       unrealizedPct: pricedInvested > 0 ? (unrealized / pricedInvested) * 100 : null,
       realized: realizedTotal,
-      overall: (unrealized ?? 0) + realizedTotal,
+      dividends: dividendTotal,
+      overall: (unrealized ?? 0) + realizedTotal + dividendTotal,
       grossBought,
       holdingsCount: holdings.length,
       missingPrices: missing.length,

@@ -113,7 +113,11 @@ function render({ state, pf: p, hist, line }) {
   $("[data-card=invested]").textContent = fmt.inr(t.invested);
   $("[data-card=invested-sub]").textContent = `${fmt.inr(t.grossBought)} bought in total`;
   setPnl("unrealized", t.unrealized, t.unrealizedPct, t.unrealized === null ? "Waiting for live prices" : "");
-  setPnl("realized", t.realized, null, pf.realized.length ? `${pf.realized.length} sell${pf.realized.length === 1 ? "" : "s"}, FIFO` : "No sells yet");
+  {
+    const sells = pf.realized.length ? `${pf.realized.length} sell${pf.realized.length === 1 ? "" : "s"}, FIFO` : "No sells yet";
+    const divs = t.dividends ? `${pf.dividends.length} dividend${pf.dividends.length === 1 ? "" : "s"} ${fmt.inr(t.dividends)}` : "";
+    setPnl("realized", t.realized + (t.dividends || 0), null, divs ? `${sells} · ${divs} included` : sells);
+  }
   // A yearly return (CAGR) only after a full year from the first buy; until then, the plain return since inception.
   const startT = pf.trades.length ? pf.trades[0].date : null;
   const yearOn = startT ? new Date(startT.getFullYear() + 1, startT.getMonth(), startT.getDate()) : null;
@@ -212,7 +216,7 @@ function renderBench(t) {
   lastTotals = t;
   const q = (k) => document.querySelectorAll(`[data-bench="${k}"]`);
   q("name").forEach((e) => (e.textContent = b.name));
-  const setCard = (k, pct, sub) => { if (pct !== null && Math.abs(pct) < 0.005) pct = 0; const e = q(k)[0]; e.textContent = pct === null ? "—" : fmt.pct(pct); e.className = `card-value ${tone(pct)}`; q(`${k}-sub`)[0].textContent = sub; };
+  const setCard = (k, pct, sub) => { if (pct !== null && Math.abs(pct) < 0.005) pct = 0; const e = q(k)[0]; if (!e) return; e.textContent = pct === null ? "—" : fmt.pct(pct); e.className = `card-value ${tone(pct)}`; q(`${k}-sub`)[0].textContent = sub; };
   const start = pf.trades.length ? pf.trades[0].date : null;
   panel.querySelector(".cards").hidden = !start;
   if (!start) {
@@ -221,13 +225,13 @@ function renderBench(t) {
     return;
   }
   q("sub")[0].textContent = market === "all"
-    ? `Inception ${fmt.date(start)}, my first buy. The middle card puts each India buy into the Nifty 500 and each US buy into the S&P 500, on the same days.`
-    : `Inception ${fmt.date(start)}, my first buy. The middle card puts the same money, on the same days, into the ${b.name}.`;
+    ? `Inception ${fmt.date(start)}, my first buy. The second card puts each India buy into the Nifty 500 and each US buy into the S&P 500, on the same days.`
+    : `Inception ${fmt.date(start)}, my first buy. The second card puts the same money, on the same days, into the ${b.name}.`;
   if (market === "all" && blendRaw && !benchSeries) buildBlend(t);
   const c = compareWithIndex(pf.trades, t, benchSeries?.series);
   if (c && market === "all") blendCards(c, t);
   if (!c) {
-    ["mine", "idx", "raw"].forEach((k) => { q(k)[0].textContent = "—"; q(k)[0].className = "card-value"; q(`${k}-sub`)[0].textContent = ""; });
+    ["mine", "idx", "raw"].forEach((k) => { if (!q(k)[0]) return; q(k)[0].textContent = "—"; q(k)[0].className = "card-value"; q(`${k}-sub`)[0].textContent = ""; });
     q("verdict")[0].textContent = `The ${b.name} figures couldn't load right now. Please refresh in a minute.`;
     $("#bench-chart").innerHTML = ""; benchDrawn = false;
     return;
