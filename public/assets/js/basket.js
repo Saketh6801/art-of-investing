@@ -44,8 +44,8 @@ async function main() {
   ]);
   renderTable(b, bt, live);
 
-  // Since inception: my real buys from the first one (18 Dec 2026), valued at today's prices.
-  // Same figure as "Return since inception" on the US tab of the dashboard.
+  // Total return: my real buys from the first one (18 Dec 2026), valued at today's prices.
+  // Same figure as "Total return" on the US tab of the dashboard.
   let realDone = false;
   try {
     const s = await loadTabs(["trades", "prices"], "us");
@@ -55,7 +55,7 @@ async function main() {
       const t = buildPortfolio(s.data.trades, prices).totals;
       if (t.grossBought > 0) {
         setVal("since", (t.overall / t.grossBought) * 100);
-        $("since-sub").textContent = `My real buys since ${fmt.date(inception)}: $${t.grossBought.toFixed(2)} put in, $${t.value.toFixed(2)} now`;
+        $("since-sub").textContent = `On $${t.grossBought.toFixed(2)} put in so far, bit by bit since ${fmt.date(inception)}. $${t.value.toFixed(2)} now`;
         realDone = true;
       }
     }

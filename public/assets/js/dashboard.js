@@ -118,23 +118,27 @@ function render({ state, pf: p, hist, line }) {
     const divs = t.dividends ? `${pf.dividends.length} dividend${pf.dividends.length === 1 ? "" : "s"} ${fmt.inr(t.dividends)}` : "";
     setPnl("realized", t.realized + (t.dividends || 0), null, divs ? `${sells} · ${divs} included` : sells);
   }
-  // A yearly return (CAGR) only after a full year from the first buy; until then, the plain return since inception.
+  // XIRR on all the money put in (he asked for it to show from the start, 29 Dec 2026).
+  // Under a year it gets a plain warning, and the plain total return stays on the sub-line.
   const startT = pf.trades.length ? pf.trades[0].date : null;
   const yearOn = startT ? new Date(startT.getFullYear() + 1, startT.getMonth(), startT.getDate()) : null;
   annualOk = !!yearOn && Date.now() >= yearOn.getTime();
   const cg = $("[data-card=cagr]"), cl = $("[data-card=cagr-label]"), cs = $("[data-card=cagr-sub]");
-  if (annualOk) {
-    const cagr = portfolioCAGR(pf.trades, t.value);
-    if (cl) { cl.textContent = "CAGR (XIRR)"; cl.title = "XIRR: yearly return that counts when each amount went in"; }
-    cg.textContent = cagr === null ? "—" : fmt.pct(cagr);
-    cg.className = "card-value " + tone(cagr);
-    cs.textContent = `Per year since ${fmt.date(startT)}`;
-  } else {
-    const ret = startT && t.grossBought ? (t.overall / t.grossBought) * 100 : null;
-    if (cl) { cl.textContent = "Return since inception"; cl.title = "Overall P&L on all the money put in since the first buy"; }
-    cg.textContent = ret === null ? "—" : fmt.pct(ret);
-    cg.className = "card-value " + tone(ret);
-    cs.textContent = startT ? `Since ${fmt.date(startT)}. Yearly return (CAGR) shows from ${fmt.date(yearOn)}.` : "Shows after the first buy";
+  const ret = startT && t.grossBought ? (t.overall / t.grossBought) * 100 : null;
+  const plain = ret === null ? "" : `Overall ${fmt.pct(ret)} on ${fmt.inr(t.grossBought)} put in so far.`;
+  const xirr = startT ? portfolioCAGR(pf.trades, t.value) : null;
+  if (cl) { cl.textContent = "XIRR (yearly rate)"; cl.title = "XIRR: the yearly rate of return, counting when each amount went in. Suits SIP investing."; }
+  cg.textContent = xirr === null ? "—" : fmt.pct(xirr);
+  cg.className = "card-value " + tone(xirr);
+  if (!startT) cs.textContent = "Shows after the first buy";
+  else if (xirr === null) cs.textContent = `XIRR shows once the first buy is a month old. ${plain}`;
+  else if (annualOk) cs.textContent = `Per year since ${fmt.date(startT)}. ${plain}`;
+  else {
+    cs.innerHTML = "";
+    const w = document.createElement("strong");
+    w.style.color = "var(--warn-text)";
+    w.textContent = "May mislead: ";
+    cs.append(w, `the money has been in for under a year, so a yearly rate can look much bigger than the real gain. ${plain}`);
   }
   const ov = $("[data-card=overall]");
   ov.textContent = fmt.signedInr(t.overall);
