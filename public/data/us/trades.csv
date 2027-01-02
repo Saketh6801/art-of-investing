@@ -74,3 +74,12 @@ Date,Symbol,Type,Qty,Price,Fees,Tranche,Notes
 2026-12-30,SCHD,BUY,0.04212179,34.90,0,US Basket,Worth buying basket buy
 2026-12-30,SSO,DIV,1,0.02,0.01,US Basket,Dividend $0.02 less $0.01 tax (Vested)
 2026-12-30,QLD,DIV,1,0.01,0,US Basket,Dividend (Vested)
+2026-12-31,SOXX,BUY,0.00735246,136.01,0,US Basket,Worth buying basket buy
+2026-12-31,VOO,BUY,0.00118804,664.96,0,US Basket,Worth buying basket buy
+2026-12-31,NFLX,BUY,0.01294733,61.79,0,US Basket,Worth buying basket buy
+2026-12-31,QQQM,BUY,0.0036696,272.51,0,US Basket,Worth buying basket buy
+2026-12-31,QLD,BUY,0.01429956,73.43,0,US Basket,Worth buying basket buy
+2026-12-31,XLV,BUY,0.00751424,179.66,0,US Basket,Worth buying basket buy
+2026-12-31,MELI,BUY,0.00067226,1457.77,0,US Basket,Worth buying basket buy
+2026-12-31,SSO,BUY,0.02547297,60.85,0,US Basket,Worth buying basket buy
+2026-12-31,SCHD,BUY,0.04288761,34.51,0,US Basket,Worth buying basket buy
